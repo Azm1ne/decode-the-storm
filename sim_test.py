@@ -115,7 +115,7 @@ def main():
         return edge()
     over = dict(a.split("=") for a in args if "=" in a)
     args = [a for a in args if "=" not in a]
-    maps = [json.loads(p.read_text()) for p in run._list_all_scenarios()]
+    maps = [json.loads(p.read_text()) for p in run._list_all_scenarios() if p.name.startswith("pub_")]
     maps += [synth(s) for s in range(int(args[1]) if len(args) > 1 else 16)]
     with ProcessPoolExecutor(max(1, os.cpu_count() - 1)) as pool:
         res = list(pool.map(play, [(args[0] if args else "bot.py", m, over) for m in maps]))

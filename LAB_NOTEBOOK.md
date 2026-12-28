@@ -131,3 +131,5 @@ was only skimmed, not reviewed.
 - **bm_55** (2 crashes, 10 NFZ) and **bm_56** (9 NFZ): 120-radius zones close over drones or hubs. Traced only briefly.
 - **Teammate maps:** ikat pushed branch `hidden-test-maps` (30 generated maps in `tests/hidden_maps/`, generator, checker). Only the file list
   was read. The bot has not been run on them, so they are a clean test set.
+- **Merged teammates' maps from `main`** (ikat, Akul85, Md Mashrafi); only file lists were read, and the bot has not been run on them. The 40
+  `trial_` maps are in `scenarios/`, so `sim_test.py` and `benchmark.py --suite public` now count only `pub_*` files as public.

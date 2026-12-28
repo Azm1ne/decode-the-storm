@@ -35,6 +35,8 @@ def _load_jobs(suite: str, pack: str, filt: str | None) -> list[dict[str, Any]]:
     jobs: list[dict[str, Any]] = []
     if suite in ("public",):
         for p in run._list_all_scenarios():
+            if not p.name.startswith("pub_"):
+                continue
             sc = json.loads(p.read_text(encoding="utf-8-sig"))
             jobs.append({
                 "id": sc["id"],
