@@ -1,0 +1,109 @@
+# Batch 1 map design report
+
+Batch 1 adds ten 240-tick scenarios. The ten use only existing map fields and engine behavior. Across 901 orders, each order had an independently demonstrated on-time delivery and safe recovery. The existing controller completed all ten maps with zero crashes, NFZ hits, and invalid actions, and scored from 437.79 to 698.91.
+
+## Map architecture and constraints
+
+`run.py` loads a JSON object from a scenario ID or an explicit path. The filename stem and root `id` match. `SimulationEngine` constructs the world, the drone data, and the order pools. There is no dedicated map schema or scenario validator. The existing validators cover drafts and tick actions. The loader accepts some values by coercion or default, so map authoring needs explicit type, range, uniqueness, and reference checks. [Runner](run.py), [engine](skyfleet/engine.py), [validators](skyfleet/validator.py).
+
+| Object | Format used by Batch 1 and supported extensions |
+| --- | --- |
+| Scenario | `id`, `name`, `biome`, `description`, `seed`, `max_ticks`, `fleet_budget`, `max_fleet_size`, and the arrays below. The engine requires `id` and `hubs` at the root, and reads the other fields when present. Batch 1 follows the explicit public-map convention with 240 ticks, a fleet cap of 14, and viewer-supported biomes. |
+| Hubs and fleet | `hubs[]` uses `id`, `name`, `x`, `y`, `charge_pads`. `default_fleet[]` uses `drone_class`, `home_hub`. Every fleet is nonempty and within its quoted budget. Scouts, Runners, and Heavies cost 80, 110, and 150 and carry up to 4, 7.5, and 16 kg, respectively. |
+| Visible orders | `orders[]` uses `id`, `x`, `y`, `hub_id`, `origin_hub_id`, `weight`, `priority`, `spawn_tick`, `deadline_tick`, `expire_tick`, `base_reward`, `perishable`, and `decay_rate`. The origin and pickup references agree at creation. Spawn precedes deadline and expiry. Any grace time after tick 239 has no effect on the run. |
+| Weather | `wind_schedule[]` uses `tick`, `vx`, `vy`. Supply a nonempty schedule beginning at tick 0 with distinct ascending ticks. `storms[]` uses `id`, `x`, `y`, `vx`, `vy`, `radius`, and optional `surges[]` with `warn_tick`, `start_tick`, `end_tick`, `surge_radius`. |
+| Closures | `no_fly_zones[]` uses `id`, `x`, `y`, `radius`, `warn_tick`, `start_tick`, `end_tick`. `hub_blackouts[]` uses a valid `hub_id` in place of coordinates and radius. Warnings lead NFZ and blackout starts by 15 ticks and storm surges by 10 ticks. Active windows include both endpoints. Batch 1 keeps the entire docking and delivery radius clear of NFZs. |
+| Recon and hidden orders | `recon_zones[]` uses `id`, `x`, `y`, `radius`, `active_tick`, `expire_tick`. `hidden_orders[]` substitutes `recon_zone_id`, `rel_deadline`, and `rel_expire` for the absolute spawn, deadline, and expiry fields. Both arrays are empty in Batch 1. The public maps and the Batch 2 reservations provide recon cases. |
+
+Coordinates are finite and inclusive from 0 through 1,000 on each axis. Actions use a 25-unit docking radius and a 20-unit delivery radius. Batch 1 uses distinct local object IDs, legal priority values, positive pad counts and cargo weights, and finite numeric values. Legacy `drones` entries are read by the engine and unused in these fixtures. [Public example](scenarios/pub_04_frontier_relay.json), [constructor](skyfleet/engine.py#L48), [class specs and physics constants](skyfleet/helpers.py).
+
+The constructor defaults to seed 42, 240 ticks, a 1,000-credit budget, and a 14-drone cap when absent. A missing wind schedule defaults to still air. An explicit empty schedule fails during initialization. When both order hub fields are absent, the engine chooses the nearest hub. The shipped maps use explicit origin and pickup references so nearby hubs can serve as recovery options without redirecting pickup. [Constructor](skyfleet/engine.py#L48).
+
+## Guide versus implementation
+
+The guide is the competition reference. The table describes what can execute locally in engine 2.1.0. No guide mechanic needed by the ten scenarios is blocked on implementation. [Official final-round guide](Decode_the_Storm_Final_Round_Guide.pdf), [repository rules](docs/RULES_AND_SCORING.md), [controller API](docs/API_REFERENCE.md).
+
+| Mechanic | Classification | Guide expectation and code behavior |
+| --- | --- | --- |
+| Map bounds, tick loop and draft | Implemented | Guide §§2, 4, 7. A run uses ordered validation, per-drone execution, pad arbitration, recording, and environment advance. Custom draft IDs encode insertion order and honor cost, maximum fleet size, and valid starting hubs. Batch 1 sets the competition's 14-drone cap. |
+| Action validation, priorities, and payload | Implemented | Guide §§3 and 7. Six actions, one per drone, hub and delivery ranges, payload enforcement across batches, and 1×/2×/4× priorities. The public runner requires plain lists for both draft and action responses, and treats a non-list controller response as a runtime failure. Malformed entries within a list can instead count as invalid actions. |
+| Wind and storms | Implemented | Guide §§3 and 5. Wind is global, forecast 20 ticks ahead, and adds 0.35× drift to movement. Storms drift with 0.15× wind coupling, expand and contract on a five-tick ramp, and are forecast via surge warnings. Starting inside a storm applies 0.55× speed and segment contact applies 2.4× move drain. |
+| NFZ timing and penalties | Partially implemented as worded in the guide | Guide §§3 and 5 describe entering as slowing the drone. The warning, activation, segment intersection, +6 drain, and safety counter all execute. A drone that starts outside crosses at its current speed on the entry tick. The 0.5× speed multiplier applies to subsequent moves that start inside an active circle. Movement charges for the first intersected active zone per tick. |
+| Charging contention and outages | Implemented | Guide §§3–5. Powered pads grant up to 9 battery per tick, lowest battery percentage first with ID tie-breaks. Warnings precede outages. A dark hub still allows cargo actions and zero-drain docking. |
+| Battery drain and stranded drones | Implemented | Guide §§5 and 7. Move cost includes base, moved distance and carried weight, with hazard modifiers. Battery is checked before a landing or airborne delivery is treated as safe. Insufficient energy causes permanent loss and failed cargo. Exact zero can survive while docked. |
+| Spawn, SLA, grace, expiry, and freshness | Implemented | Guide §§3, 5 and 10. Orders become available at spawn and expire immediately after the inclusive expiry tick, including while aboard. Grace deliveries earn half adjusted value and zero SLA. Freshness decays from first pickup to a 35% floor, including time spent at a relay hub. |
+| Relay and fleet order | Implemented | Guide §4. `UNLOAD` makes cargo available at the receiving hub. A later drone in execution order can load it in the same tick. Original hub and first-pickup time persist. A relay is a controller choice using actions and geometry. |
+| Passive recon and hidden scoring | Implemented | Guide §§3 and 5. Recon metadata is available in initial configuration and zones can be scanned during their active windows. Sensor range to the center drives scans and the zone's radius is visual. Revealed orders get relative deadlines and expirations. Unrevealed orders count in the score denominator once the zone activates. The existing public maps exercise this feature. |
+| Scenario score | Implemented with a guide wording ambiguity | Guide §10. The engine computes delivery value, SLA, coverage-adjusted energy efficiency, safety, and early bonus. Efficiency points asymptotically approach 175. The guide also says a crash only zeroes that map, but its safety breakdown charges 20% of the safety component per drone crash. Local execution follows the safety breakdown. |
+| Evaluation and composite | Partially implemented in local tooling | Guide §§8–10. The local runner performs draft, timing, source, and determinism checks and aggregates a map set as 70% average plus 30% worst. A library function computes private, public, and video weights. The CLI does not assemble the official leaderboard, its hidden map set, video results, eligibility, or tie-breaks. |
+| Viewer and replay comparison | Implemented | Guide §12. The runner exports replay frames and events. Viewer v2 loads runs, renders relevant world state, and can compare two replays. |
+| Spatial wind, hub destruction, required transfer chains, refrigeration or terrain collisions | Unspecified or unclear | The guide supplies no map rules for these concepts. The engine has global wind, static hubs with timed charging outages, voluntary hub relays, simple first-load decay, and visual biomes. Batch 1 uses those supported behaviors. |
+
+There are no wholly unimplemented guide mechanics needed for Batch 1. The two partial items above affect interpretation or tooling. The NFZ fixtures test safe navigation and implemented penalties. Official evaluation concerns can be checked against the organizer's judging copy when available. [NFZ, charge and relay execution](skyfleet/engine.py#L721), [scoring and aggregation](skyfleet/scoring.py), [runner checks](run.py#L453), [Viewer v2](viewer/index.html).
+
+## Designs and evidence
+
+| Map | Strategic decision and evidence |
+| --- | --- |
+| 01 · The Perfect Storm | Two storm tracks cross the estuary at different times. Select a side, defer a crossing, charge at an intermediate hub, or serve local work during a surge. Baseline moves included 27 storm intersections during surges by replay geometry. Removing the storms while keeping wind changed the baseline from 45 to 50 on-time deliveries and from 605.49 to 697.18 points. |
+| 02 · Battery Nightmare | Cross-flows from the two end depots can recover at the central Saddle Pad. A Scout dispatched at 70% charge delivered O001 at tick 14 and docked at H2 with 11.37 battery. Turning back to H1 from the same drop ran out of charge at tick 24. The baseline recorded 91 waiting-pad drone-ticks. Three pads per hub increased on-time deliveries from 43 to 48 with the same total delivery count. |
+| 03 · Cold Chain Crisis | Overlapping narrow windows make first-pickup time and load size material. At the same delivery tick 10, O001 retained 51.0% freshness when picked up at tick 0 and 75.5% when picked up at tick 5. A separate loaded wait expired the order and cleared the payload at tick 21. The baseline's 71 delivered perishables averaged 69.2% freshness. |
+| 04 · Blackout Network | Five outages rotate through three depots, with overlapping two-hub outages and an online alternative throughout. Baseline replay contains five outage and five restoration events and 260 no-power drone-ticks. A probe loaded and rested at a dark hub, gained zero battery during the outage, then charged on restoration tick 82. With outages removed, on-time deliveries rose from 53 to 68. |
+| 05 · The Forbidden Corridor | One central circle splits the banks and timed north and south circles alter passage choices. The straight O035 route hit an active zone. A Runner via `(320, 643)` and `(655, 643)` delivered at tick 106 with zero hits. Removing the zones increased the score from 689.55 to 744.89, even though the change in on-time count was 55 to 54. Timing and efficiency also affect the score. |
+| 06 · Remote Frontier | Heavy deliveries originate west of two staging hubs. A full Heavy on O001 crashed at tick 42 in a direct-flight probe. With a loaded recharge at H3, the Heavy delivered at tick 66 and returned to H3 with 68.33 battery by tick 80. Nine independent successful witnesses used a loaded recharge stop. |
+| 07 · The Relay Puzzle | A Heavy can carry the opening 14.4 kg bundle to H2 for two Scouts and a Runner to split across three drops. They transferred on tick 17 and delivered on ticks 25, 24, and 27, with all three recovered by tick 37. Reversing the draft order produced three rejected same-tick loads. The same four-drone draft with direct dispatch also made the opening deadlines but used 267.37 battery through recovery, compared with 174.59 via relay. The baseline controller emits no unload actions, so the dedicated probe supplies the relay evidence. |
+| 08 · Critical Priority | Mixed base prices, pickup depots, weights, and slack reward more than a sort by label. At H2, urgent O004 is worth 388 on time versus critical O003's 340 before timing bonuses, but O004 requires a larger drone. The baseline delivered 41 Critical, 20 Urgent and 13 Standard orders, and 21 deliveries earned only grace-window credit. |
+| 09 · Wind Maze | Eight global wind phases favor different headings and change the recovery leg as the next shift approaches. Still air improved the baseline from 47 to 50 on-time deliveries and from 669.81 to 713.41 points. The map uses shifting global wind. |
+| 10 · Infrastructure Collapse | Only two west-side hubs remain, each with one pad. Eastbound departures require a viable return to one of those hubs and both routes compete for the same recovery capacity. The baseline waited 49 drone-ticks for pads. With three pads per surviving hub, deliveries rose from 55 to 57 and on-time deliveries from 49 to 53. |
+
+The tests distinguish charger competition (02), interrupted charging (04), a distant staging chain (06), and sparse fixed infrastructure (10). Maps 01, 05, and 09 target separate aspects of path selection. Maps 03, 07, and 08 emphasize freshness, cargo ownership, and dispatch value, respectively.
+
+## Validation and baseline results
+
+The structure check rejected duplicate JSON keys and validated expected object keys and types, finite coordinates, ID uniqueness within each scenario, matching filename and scenario IDs, valid fleet budgets, all references, and consistent timing. Hub layouts differ across all 14 files. Both loader identifiers resolved to each file. Default fleets initialized and completed a 240-tick idle run with no errors, while all orders activated and expired on schedule.
+
+Each independent route probe started one eligible, fully charged drone at the origin with the actual map weather and hazards. It loaded and delivered through normal actions on or before the deadline, then reached a powered dock by tick 239 with at least five battery units. A probe could use detours, wait before pickup or at a dock, or charge with cargo aboard. These probes establish individual feasibility, while shared deadlines, fleet budgets, and pad conflicts create the competitive workload.
+
+The stock `bot.py` ran through the official CLI checks. Each scenario passed draft validation, the local timing limits, and twice-run determinism for scores, frames, and events. All four public scenarios also passed. The runner emitted ten 240-frame replay files, and Viewer v2 loaded each in headless Chrome. `sim_test.py bot.py 0` also ran all 14 scenarios without an exception. Its summary labels scenarios after the four public files as synthetic even when the synthetic generator is disabled.
+
+| Map | Structure, load, default init, CLI, replay | Safe isolated routes | Baseline deliveries | On time | Late | Score |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 01 · The Perfect Storm | Pass | 88/88 | 49/88 | 45 | 4 | 605.49 |
+| 02 · Battery Nightmare | Pass | 88/88 | 50/88 | 43 | 7 | 592.44 |
+| 03 · Cold Chain Crisis | Pass | 104/104 | 84/104 | 72 | 12 | 603.76 |
+| 04 · Blackout Network | Pass | 96/96 | 57/96 | 53 | 4 | 698.91 |
+| 05 · The Forbidden Corridor | Pass | 96/96 | 57/96 | 55 | 2 | 689.55 |
+| 06 · Remote Frontier | Pass | 70/70 | 34/70 | 34 | 0 | 566.79 |
+| 07 · The Relay Puzzle | Pass | 77/77 | 36/77 | 36 | 0 | 437.79 |
+| 08 · Critical Priority | Pass | 96/96 | 74/96 | 53 | 21 | 657.38 |
+| 09 · Wind Maze | Pass | 98/98 | 60/98 | 47 | 13 | 669.81 |
+| 10 · Infrastructure Collapse | Pass | 88/88 | 55/88 | 49 | 6 | 663.45 |
+
+Every baseline row recorded **0 crashes, 0 NFZ violations, and 0 invalid actions**. Worst new-map timing in the official checks was 3.96 s total decision CPU and 86 ms single-tick wall time. Counterfactuals above were one-map scratch copies run with the same controller. All shipped JSON files contain the tested competitive settings.
+
+The table uses the controller at `b0f844c`. Integration checks with the controller at `cff0b88` passed on all ten maps with zero crashes, NFZ violations, and invalid actions. Delivery counts matched the table, and the Blackout Network score changed from 698.91 to 698.75 due to its energy-efficiency component.
+
+From the repository root, run the current controller's automated checks and export fresh replays. To reproduce the original table on a Git checkout, export `bot.py` from `b0f844c` with `git show b0f844c:bot.py` and pass that file to `run.py --bot`.
+
+```bash
+set -e
+replays=$(mktemp -d)
+for scenario in scenarios/trial_*.json; do
+  python3 run.py --bot bot.py --scenario "$scenario" --check
+  python3 run.py --bot bot.py --scenario "$scenario" --no-snapshots \
+    --save-replay "$replays/${scenario##*/}"
+done
+python3 sim_test.py bot.py 0
+```
+
+The official check covers all files selected by the command. `--check --all` selects the four public files and all authored maps. Use a specific `--scenario` ID when comparing a result against the original public set.
+
+## Limits and future-ready specifications
+
+- The current difficulty assessment uses one baseline, targeted alternate policies, and one-variable counterfactuals. Full-fleet optimal scores and independent playtesting remain unverified. Batch 2 should add a second fleet or dispatch policy for comparison and test the intended scenario constraint, especially for recon timing and pad queues.
+- Recon is implemented and exercised by the public replays. Dedicated authored recon maps start at slots 11 and 20. Use active-window timing, sensor class, hub placement, and relative hidden-order windows. Give each zone at least one reachable scan-and-recovery approach.
+- For slot 21, specify a narrow but achievable handoff window, a feeder and receivers in draft order, a drop that rewards the time saved, and a perishable clock shared across the transfer. For slot 35, use a blackout to remove power from the exchange while retaining cargo actions. Test actual transfer events and post-transfer recovery in both cases.
+- The guide wording about NFZ entry slowdown and the local start-inside implementation remain distinct. If the organizer changes entry-tick speed, rerun detour, battery reserve, and deadline checks on maps that use NFZs.
+- Spatial wind, destruction of hubs, mandatory transfer rules, and temperature-control fields have no documented map contract. Any future proposal for those rules belongs in a guide/API specification before it becomes executable data. There is no pending scenario dependency on such a feature.
+
+The reserved names, differentiating mechanics, and exact Batch 2 run procedure are in the [roadmap](MAP_ROADMAP.md#batch-2-handoff). Status and file paths are in [map progress](MAP_PROGRESS.md).
