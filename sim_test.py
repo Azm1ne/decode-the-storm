@@ -1,4 +1,5 @@
-"""Parallel bot test on public + synthetic maps.  python3 sim_test.py [bot.py] [n_synthetic] [key=value ...]"""
+"""Parallel bot test on public + synthetic maps.  python3 sim_test.py [bot.py] [n_synthetic] [key=value ...]
+--edge instead runs the regression checks."""
 import json, math, os, random, statistics, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -62,7 +63,7 @@ def synth(seed):
             "wind_schedule": [{"tick": t, "vx": r.uniform(-14, 14), "vy": r.uniform(-14, 14)} for t in (0, 60, 125, 185)]}
 
 
-def play(job):
+def play(job, fail_at=()):
     bot, scenario, over = job
     cls, _, mod, _ = run._load_controller_class(Path(bot), sandboxed=True)
     for k, v in over.items():
@@ -79,16 +80,36 @@ def play(job):
     ctrl, cpu, worst = cls(eng.get_init_config()), 0.0, 0.0
     for _ in range(eng.max_ticks):
         obs, c = eng.get_observation(), time.process_time()
+        ctrl.plan = broken if obs["tick"] in fail_at else type(ctrl).plan.__get__(ctrl)
         actions = ctrl.decide(obs)
         c = time.process_time() - c
         cpu, worst = cpu + c, max(worst, c)
         eng.step(actions)
+    assert len(ctrl.failures) == len(fail_at), ctrl.failures
     crashes = [(e["tick"], e["drone_id"]) for e in eng.events if e["type"] == "CRASH"]
     return scenario["id"], eng.get_score(), cpu, worst, crashes
 
 
+def broken(state):
+    raise RuntimeError("injected")
+
+
+def edge(bot="bot.py"):
+    valley = json.loads(run._list_all_scenarios()[0].read_text())
+    surge0 = json.loads(json.dumps(valley))
+    surge0["storms"][0]["surges"] = [{"warn_tick": -10, "start_tick": 0, "end_tick": 45, "surge_radius": 120}]
+    cases = {"surge at tick 0": (surge0, ()), "planner fails for 30 ticks": (valley, range(90, 120)),
+             "doorstep abort (seed 44)": (synth(44), ()), "endgame hover (seed 55)": (synth(55), ())}
+    for name, (scenario, fail_at) in cases.items():
+        _, s, _, _, crashes = play((bot, scenario, {}), fail_at)
+        print(f"{name:28} {s['total_score']:6.1f} crashes {crashes}")
+        assert not crashes, name
+
+
 def main():
     args = sys.argv[1:]
+    if args == ["--edge"]:
+        return edge()
     over = dict(a.split("=") for a in args if "=" in a)
     args = [a for a in args if "=" not in a]
     maps = [json.loads(p.read_text()) for p in run._list_all_scenarios()]

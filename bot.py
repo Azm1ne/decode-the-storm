@@ -34,6 +34,7 @@ class SkyFleetController:
         self.legs: dict = {}
         self.signature = None
         self.surge_start: dict = {}
+        self.failures: list = []  # planner errors caught by decide(); sim_test.py fails on any
 
     def select_fleet(self, config: dict) -> list[dict]:
         left, draft, i = config["fleet_budget"], [], 0
@@ -55,6 +56,8 @@ class SkyFleetController:
         for s in state["storms"]:
             if s["surge_status"] == "WARNING" and self.surge_start.get(s["id"], -99) < t0 - 10:
                 self.surge_start[s["id"]] = t0 + 10
+            elif s["surge_status"] == "SURGE":
+                self.surge_start.setdefault(s["id"], t0)  # surging with no warning seen, e.g. at tick 0
         sig = (
             tuple(w["tick"] for w in state["wind_forecast"][-1:]),
             tuple(z["id"] for z in self.nfz),
@@ -267,7 +270,10 @@ class SkyFleetController:
                     break
                 grown.sort(key=lambda g: -g[0])
                 for g in grown[:25]:
-                    home = self.home(cls, g[2], g[3], g[4], g[5], g[10], spare)
+                    # cargo's delivery circle already reached: (x, y) is exact, so no edge allowance on the way home
+                    doorstep = h is None and (g[2], g[3]) == (x, y) and not g[9][-1]["zone"]
+                    dock = 24.0 if doorstep else 5.0
+                    home = self.home(cls, g[2], g[3], g[4], g[5], g[10], spare, dock)
                     if home is None:
                         continue
                     idle = home[0] + P["kappa"] * home[1] / 9.0
@@ -276,12 +282,13 @@ class SkyFleetController:
         out.sort(key=lambda c: -c[0])
         return out
 
-    def home(self, cls: str, x: float, y: float, t: int, bat: float, aboard: float, spare: float) -> tuple | None:
+    def home(self, cls: str, x: float, y: float, t: int, bat: float, aboard: float, spare: float,
+             dock: float) -> tuple | None:
         """(ticks, drain) of the best return to a hub, or None if the drone would be stranded."""
         best = None
         for h in self.hubs:
             # drones drop from the edge of the delivery circle, up to 19 units farther out than (x, y)
-            n, drain, mults, hits = self.leg(cls, x, y, (h["x"], h["y"], 5.0), t)[:4]
+            n, drain, mults, hits = self.leg(cls, x, y, (h["x"], h["y"], dock), t)[:4]
             drain += 0.12 * aboard * mults
             later = self.storms[min(HORIZON - 1, t + n - self.t0)]
             risky = any(segment_intersects_circle(x, y, h["x"], h["y"], later[i][0], later[i][1], later[i][2] + 40.0)
@@ -295,8 +302,38 @@ class SkyFleetController:
             return 0, 0.0  # the run ends before the battery does
         return best
 
+    def hover(self, x: float, y: float) -> float:
+        """Battery needed to stay airborne at (x, y) until the run ends."""
+        need = 1.0
+        for t in range(self.t0, self.end):
+            storms = self.storms[min(t - self.t0, HORIZON - 1)]
+            need += 0.6 * (2.4 if any(math.hypot(x - a, y - b) <= r + 10.0 for a, b, r in storms) else 1.0)
+            need += 6.0 * any(z["start_tick"] <= t <= z["end_tick"]
+                              and math.hypot(x - z["x"], y - z["y"]) <= z["radius"] for z in self.nfz)
+        return need
+
     # ---------- decisions ----------
     def decide(self, state: dict) -> list[dict]:
+        try:
+            return self.plan(state)
+        except Exception as exc:  # an uncaught error would lose the whole map
+            self.failures.append(f"tick {state['tick']}: {exc!r}")
+            return self.safe(state)
+
+    def safe(self, state: dict) -> list[dict]:
+        """Fallback without the planner: dock at the nearest hub and charge."""
+        acts = []
+        for d in state["drones"]:
+            if d["crashed"]:
+                continue
+            h = min(state["hubs"], key=lambda h: math.hypot(h["x"] - d["x"], h["y"] - d["y"]))
+            if math.hypot(h["x"] - d["x"], h["y"] - d["y"]) > 24.9:
+                acts.append({"type": "MOVE", "drone_id": d["id"], "x": h["x"], "y": h["y"], "debug_label": "safe return"})
+            elif d["battery"] < d["max_battery"]:
+                acts.append({"type": "CHARGE", "drone_id": d["id"], "hub_id": h["id"], "debug_label": "safe charge"})
+        return acts
+
+    def plan(self, state: dict) -> list[dict]:
         self.forecast(state)
         t = state["tick"]
         self.dark = {b["hub_id"]: (b["start_tick"], b["end_tick"]) for b in state["hub_blackouts"]}
@@ -374,7 +411,7 @@ class SkyFleetController:
 
                 h = min(self.hubs, key=need)
                 q = (h["x"], h["y"], 24.0)
-                if need(h) > d["battery"] and d["battery"] > 1.5 * (self.end - t):
+                if need(h) > d["battery"] and d["battery"] > self.hover(x, y):
                     return None  # hovering until the end beats crashing short of a hub
                 return move(q, "return " + h["id"])
             if d["battery"] < d["max_battery"]:

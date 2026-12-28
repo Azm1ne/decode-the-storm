@@ -26,16 +26,18 @@ nearby storm could suddenly grow.
 
 | | Starter bot | Our bot |
 |---|---|---|
-| Public score (70% average + 30% worst map) | 151.5 | **666.9** |
-| Valley / Gale / Cold Chain / Frontier | 201 / 177 / 216 / 100 | 730 / 663 / 679 / 641 |
+| Public score (70% average + 30% worst map) | 151.5 | **654.0** |
+| Valley / Gale / Cold Chain / Frontier | 201 / 177 / 216 / 100 | 730 / 623 / 674 / 641 |
 | Crashed drones (4 maps) | 36 | **0** |
 | No-fly zone hits, invalid actions | 0, 0 | 0, 0 |
 
-We also made 44 random practice maps (`sim_test.py`). On the 24 we never tuned on, the bot averaged **547** (worst 454) with
-no crashes. CPU is about 5-8 s per map; the limit is 30 s.
+We also made random practice maps (`sim_test.py`). Testing on 24 new ones exposed 2 crashed drones, which we fixed. On 40 more
+that we never tuned on, the bot averaged **555** (worst 463) with no crashes. CPU is about 3-6 s per map; the limit is 30 s.
 
 ## What we learned (good for the video)
 
+- **Safety cost us public points, and we kept it.** The crash fixes lowered our public score from 667 to 654, mostly on Gale, but
+  did not hurt the average on 64 fresh maps. We did not tune the bot back to four maps we already know.
 - **Two battery bugs caused most crashes.** The bot forgot the weight of cargo not on its current route. It also sometimes
   cancelled a delivery at the doorstep, because it had measured the trip home from slightly the wrong spot.
 - **Doing nothing is not free.** The bot improved once it counted an idle drone as a cost.
@@ -43,9 +45,12 @@ no crashes. CPU is about 5-8 s per map; the limit is 30 s.
 
 ## Trade-offs and honest limits
 
+- **Zero crashes is a test result, not a promise.** If the planner itself ever fails, drones just fly to the nearest hub and charge.
+- **Very harsh maps still hurt us.** On 30 maps built to break the bot, it entered no-fly zones 40 times and crashed 2 drones, and one
+  oversized map took 33 s of CPU, over the 30 s limit.
 - **No drone-to-drone relays.** They add waiting, earn no extra work credit, and our drones can usually fly direct.
 - **Many heavy orders are skipped.** They are slow to deliver and mostly worth less, so urgent light orders go first.
-- **Frontier Relay is our weakest public map.** Its long distances mean fewer deliveries.
+- **Gale Corridor (623) and Frontier Relay (641) are our weakest public maps.** Frontier's long distances mean fewer deliveries.
 - **Our practice maps are guesses** at the hidden ones. On fresh maps three mixed fleets scored about the same, so our exact mix
   is not proven best.
 - **Storm surges give only 10 ticks of warning.** We keep spare battery for them but cannot predict them.
