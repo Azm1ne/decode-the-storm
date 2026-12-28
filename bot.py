@@ -13,14 +13,16 @@ P = {
     "total": 45000.0,  # typical total weighted reward on a map: turns reward into score points
     "work": 2.7e-4,  # score points per unit of useful_work
     "drain": 0.011,  # score points lost per unit of battery
-    "mu": 0.2,  # score points one drone-tick is worth
+    "mu": 0.15,  # score points one drone-tick is worth
     "kappa": 1.0,  # how much of the recharge time is charged to a trip
+    "idle": 3.0,  # score points lost by leaving a drone without a trip
     "margin": 5.0,  # battery kept in reserve
+    "shock": 0.6,  # extra fraction of the flight home kept when a storm nearby could still surge
     "zone": 130.0,  # assumed reward per hidden order
-    "beam": 6,
-    "depth": 5,
+    "beam": 3,
+    "depth": 3,
 }
-FLEET = ["SCOUT", "RUNNER", "SCOUT", "HEAVY"]
+FLEET = ["SCOUT", "RUNNER", "HEAVY"]
 
 
 class SkyFleetController:
@@ -48,10 +50,9 @@ class SkyFleetController:
     def forecast(self, state: dict) -> None:
         t0 = self.t0 = state["tick"]
         self.nfz = state["no_fly_zones"]
+        self.quiet = [i for i, s in enumerate(state["storms"]) if s["id"] not in self.surge_start]
         for s in state["storms"]:
-            if s["surge_status"] == "CALM":
-                self.surge_start.pop(s["id"], None)
-            elif s["id"] not in self.surge_start:
+            if s["surge_status"] == "WARNING" and self.surge_start.get(s["id"], -99) < t0 - 10:
                 self.surge_start[s["id"]] = t0 + 10
         sig = (
             tuple(w["tick"] for w in state["wind_forecast"][-1:]),
@@ -231,11 +232,12 @@ class SkyFleetController:
         for h, c, sx, sy, t1, b1, pool, lost in starts:
             t_load = t1
             go = t1 + (h is not None)
-            # state: rank, points, x, y, tick, battery, storm-weighted ticks, new load, mask, route
-            beam = [(0.0, -lost, sx, sy, go, b1, 0.0, load, 0, ())]
+            spare = 1.0 if h else 0.2  # a drone already on its way must not abort at the doorstep
+            # state: rank, points, x, y, tick, battery, storm-weighted ticks, total loaded, mask, route, weight aboard
+            beam = [(0.0, -lost, sx, sy, go, b1, 0.0, load, 0, (), load)]
             for _ in range(P["depth"]):
                 grown = []
-                for _, pts, px, py, pt, pb, ms, w, mask, route in beam:
+                for _, pts, px, py, pt, pb, ms, w, mask, route, aboard in beam:
                     for o in pool:
                         if o in route:
                             continue
@@ -250,20 +252,21 @@ class SkyFleetController:
                             gain, stop = self.value(o, td, t_load), 1
                         if gain <= 0.0:
                             continue
-                        used = drain + 0.12 * o["weight"] * (ms + mults) + 0.3 * stop
+                        extra = o["weight"] if fresh_load else 0.0  # was aboard since the hub, so earlier legs pay too
+                        used = drain + 0.12 * ((aboard + extra) * mults + extra * ms) + 0.3 * stop
                         nb = pb - used
-                        if nb < P["margin"]:
+                        if nb < P["margin"] * spare:
                             continue
                         np_ = pts + gain - 6.25 * hits - P["drain"] * used
                         ex, ey = (o["at"][0], o["at"][1]) if n else (px, py)
                         cost = P["mu"] * (td + stop - now + P["kappa"] * (bat - nb) / 9.0)
                         grown.append((np_ - cost, np_, ex, ey, td + stop, nb, ms + mults,
-                                      w + (o["weight"] if fresh_load else 0.0), mask | o["bit"], route + (o,)))
+                                      w + extra, mask | o["bit"], route + (o,), aboard + extra - o["weight"]))
                 if not grown:
                     break
                 grown.sort(key=lambda g: -g[0])
                 for g in grown[:25]:
-                    home = self.home(cls, g[2], g[3], g[4], g[5])
+                    home = self.home(cls, g[2], g[3], g[4], g[5], g[10], spare)
                     if home is None:
                         continue
                     idle = home[0] + P["kappa"] * home[1] / 9.0
@@ -272,14 +275,20 @@ class SkyFleetController:
         out.sort(key=lambda c: -c[0])
         return out
 
-    def home(self, cls: str, x: float, y: float, t: int, bat: float) -> tuple | None:
+    def home(self, cls: str, x: float, y: float, t: int, bat: float, aboard: float, spare: float) -> tuple | None:
         """(ticks, drain) of the best return to a hub, or None if the drone would be stranded."""
         best = None
         for h in self.hubs:
-            n, drain, _, hits = self.leg(cls, x, y, (h["x"], h["y"], 24.0), t)[:4]
+            # drones drop from the edge of the delivery circle, up to 19 units farther out than (x, y)
+            n, drain, mults, hits = self.leg(cls, x, y, (h["x"], h["y"], 5.0), t)[:4]
+            drain += 0.12 * aboard * mults
+            later = self.storms[min(HORIZON - 1, t + n - self.t0)]
+            risky = any(segment_intersects_circle(x, y, h["x"], h["y"], later[i][0], later[i][1], later[i][2] + 40.0)
+                        for i in self.quiet)
+            reserve = spare * (P["margin"] + (P["shock"] * drain if risky else 0.0))
             dark = self.dark.get(h["id"])
             wait = dark[1] - t - n if dark and dark[0] <= t + n <= dark[1] else 0
-            if drain + P["margin"] <= bat and (best is None or n + drain / 9.0 + 30 * hits + wait < best[2]):
+            if drain + reserve <= bat and (best is None or n + drain / 9.0 + 30 * hits + wait < best[2]):
                 best = (n, drain, n + drain / 9.0 + 30 * hits + wait)
         if best is None and bat > 1.5 * (self.end - t) + 1.0:
             return 0, 0.0  # the run ends before the battery does
@@ -336,11 +345,13 @@ class SkyFleetController:
             used, total, pick = 0, 0.0, [None] * len(options)
             for i in trial:
                 for trip in options[i]:
-                    if trip[0] <= 0.0 and trip[1]:
-                        continue
+                    if trip[0] <= -P["idle"]:
+                        break
                     if not trip[1] & used:
                         pick[i], used, total = trip, used | trip[1], total + trip[0]
                         break
+                if pick[i] is None:
+                    total -= P["idle"]
             if total >= best_total:
                 best, best_total, order = pick, total, trial
         return best
@@ -356,10 +367,13 @@ class SkyFleetController:
 
         if trip is None:
             if here is None:
-                h = min(self.hubs, key=lambda h: self.leg(cls, x, y, (h["x"], h["y"], 24.0), t)[1])
+                def need(h: dict) -> float:
+                    leg = self.leg(cls, x, y, (h["x"], h["y"], 24.0), t)
+                    return leg[1] + 0.12 * d["payload_weight"] * leg[2]
+
+                h = min(self.hubs, key=need)
                 q = (h["x"], h["y"], 24.0)
-                need = self.leg(cls, x, y, q, t)
-                if need[1] + 0.12 * d["payload_weight"] * need[2] > d["battery"] and d["battery"] > 1.5 * (self.end - t):
+                if need(h) > d["battery"] and d["battery"] > 1.5 * (self.end - t):
                     return None  # hovering until the end beats crashing short of a hub
                 return move(q, "return " + h["id"])
             if d["battery"] < d["max_battery"]:
