@@ -26,6 +26,16 @@ Written by `check_maps.py --write`. Engine 2.1.0, controller `bot.py`.
 | hidden_018 | Vaccine Rush | 910018 | medium | 3 | 165 | 6 | 1 (1) | 1 | 7 | 1 | 122 | 6 | passed | completed |
 | hidden_019 | Mountain Relay | 910019 | extreme | 4 | 170 | 8 | 2 (1) | 2 | 7 | 2 | 55 | 68 | passed | completed |
 | hidden_020 | Perfect Storm | 910020 | extreme | 4 | 200 | 12 | 2 (2) | 3 | 6 | 2 | 81 | 26 | passed | completed |
+| hidden_021 | Twin Cities | 910021 | medium | 2 | 155 | 0 | 1 (1) | 1 | 6 | 0 | 53 | 0 | passed | completed |
+| hidden_022 | Six Stations | 910022 | medium | 6 | 170 | 0 | 1 (0) | 1 | 6 | 2 | 46 | 10 | passed | completed |
+| hidden_023 | Stalled Storm | 910023 | hard | 3 | 165 | 6 | 1 (2) | 1 | 7 | 0 | 46 | 1 | passed | completed |
+| hidden_024 | Headwind Express | 910024 | medium | 3 | 155 | 0 | 1 (1) | 1 | 8 | 0 | 40 | 0 | passed | completed |
+| hidden_025 | Closure Maze | 910025 | hard | 3 | 170 | 0 | 1 (0) | 5 | 7 | 0 | 54 | 0 | passed | completed |
+| hidden_026 | Late Surge | 910026 | hard | 3 | 190 | 0 | 1 (1) | 1 | 6 | 1 | 63 | 0 | passed | completed |
+| hidden_027 | Feather Freight | 910027 | easy | 3 | 200 | 0 | 1 (0) | 1 | 9 | 0 | 56 | 0 | passed | completed |
+| hidden_028 | Lost Convoys | 910028 | extreme | 3 | 170 | 30 | 2 (2) | 2 | 6 | 0 | 58 | 0 | passed | completed |
+| hidden_029 | Critical Ward | 910029 | hard | 3 | 165 | 0 | 1 (1) | 1 | 5 | 1 | 112 | 0 | passed | completed |
+| hidden_030 | Last Light | 910030 | extreme | 4 | 180 | 7 | 2 (2) | 2 | 8 | 6 | 48 | 32 | passed | completed |
 
 ## Controller
 
@@ -51,12 +61,22 @@ Written by `check_maps.py --write`. Engine 2.1.0, controller `bot.py`.
 | hidden_018 | 586.7 | 107 | 100 | 7 | 53 | 0 | 0 | 3469 | 1/1 | expired, never picked up: 53, still open at tick 240: 5 |
 | hidden_019 | 476.7 | 54 | 51 | 3 | 103 | 0 | 0 | 2147 | 1/1 | expired, never picked up: 102, still open at tick 240: 13, expired after pickup: 1 |
 | hidden_020 | 537.5 | 86 | 79 | 7 | 104 | 0 | 0 | 3070 | 2/2 | expired, never picked up: 103, still open at tick 240: 10, expired after pickup: 1 |
+| hidden_021 | 665.7 | 100 | 93 | 7 | 53 | 0 | 0 | 3539 | 0/0 | expired, never picked up: 52, still open at tick 240: 2, expired after pickup: 1 |
+| hidden_022 | 686.0 | 108 | 95 | 13 | 56 | 0 | 0 | 3295 | 0/0 | expired, never picked up: 54, still open at tick 240: 6, expired after pickup: 2 |
+| hidden_023 | 548.6 | 83 | 73 | 10 | 73 | 0 | 0 | 3336 | 1/1 | expired, never picked up: 71, still open at tick 240: 9, expired after pickup: 2 |
+| hidden_024 | 635.9 | 93 | 82 | 11 | 56 | 0 | 0 | 3225 | 0/0 | expired, never picked up: 56, still open at tick 240: 6 |
+| hidden_025 | 581.3 | 88 | 80 | 8 | 77 | 0 | 0 | 3124 | 0/0 | expired, never picked up: 73, still open at tick 240: 5, expired after pickup: 4 |
+| hidden_026 | 522.9 | 74 | 66 | 8 | 85 | 0 | 0 | 2486 | 0/0 | expired, never picked up: 84, still open at tick 240: 31, expired after pickup: 1 |
+| hidden_027 | 780.5 | 154 | 142 | 12 | 37 | 0 | 0 | 3551 | 0/0 | expired, never picked up: 35, still open at tick 240: 9, expired after pickup: 2 |
+| hidden_028 | 607.9 | 95 | 89 | 6 | 69 | 0 | 0 | 3372 | 5/5 | expired, never picked up: 67, still open at tick 240: 6, expired after pickup: 2 |
+| hidden_029 | 529.0 | 87 | 79 | 8 | 71 | 0 | 0 | 3034 | 0/0 | expired, never picked up: 70, still open at tick 240: 7, expired after pickup: 1 |
+| hidden_030 | 469.2 | 59 | 54 | 5 | 94 | 0 | 0 | 2743 | 1/1 | expired, never picked up: 94, still open at tick 240: 27 |
 
-Round score (0.70 x average + 0.30 x minimum): **553.08**
+Round score (0.70 x average + 0.30 x minimum): **555.28**
 
 | Difficulty | Average score | Lowest |
 | --- | --- | --- |
-| easy | 716.4 | 696.7 |
-| medium | 615.8 | 524.8 |
-| hard | 528.8 | 459.4 |
-| extreme | 533.0 | 476.7 |
+| easy | 729.2 | 696.7 |
+| medium | 631.4 | 524.8 |
+| hard | 535.4 | 459.4 |
+| extreme | 534.8 | 469.2 |

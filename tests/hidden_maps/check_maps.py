@@ -1,4 +1,4 @@
-"""Validate the 20 test maps in the real engine and benchmark a controller on them.
+"""Validate the test maps in the real engine and benchmark a controller on them.
 
 python3 tests/hidden_maps/check_maps.py [--bot bot.py] [--map hidden_007] [--write]
 """

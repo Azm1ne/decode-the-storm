@@ -1214,6 +1214,613 @@
      "expired after pickup": 1
     }
    }
+  },
+  {
+   "id": "hidden_021",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 153,
+    "detour": 2
+   },
+   "counts": {
+    "hubs": 2,
+    "orders": 155,
+    "hidden_orders": 0,
+    "storms": 1,
+    "surges": 1,
+    "no_fly_zones": 1,
+    "charging_pads": 6,
+    "blackouts": 0,
+    "recon_zones": 0,
+    "perishable_orders": 53,
+    "relay_opportunities": 0,
+    "fleet_budget": 1000
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 665.68,
+    "components": {
+     "delivery_value": 274.82,
+     "ontime_sla": 147.48,
+     "energy_efficiency": 103.97,
+     "fleet_safety": 125.0,
+     "early_bonus": 14.41
+    },
+    "delivered": 100,
+    "on_time": 93,
+    "late": 7,
+    "expired": 53,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 3539.09,
+    "recon": "0/0",
+    "not_delivered": {
+     "expired, never picked up": 52,
+     "still open at tick 240": 2,
+     "expired after pickup": 1
+    }
+   }
+  },
+  {
+   "id": "hidden_022",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 170
+   },
+   "counts": {
+    "hubs": 6,
+    "orders": 170,
+    "hidden_orders": 0,
+    "storms": 1,
+    "surges": 0,
+    "no_fly_zones": 1,
+    "charging_pads": 6,
+    "blackouts": 2,
+    "recon_zones": 0,
+    "perishable_orders": 46,
+    "relay_opportunities": 10,
+    "fleet_budget": 1050
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 686.0,
+    "components": {
+     "delivery_value": 292.55,
+     "ontime_sla": 154.14,
+     "energy_efficiency": 103.53,
+     "fleet_safety": 125.0,
+     "early_bonus": 10.78
+    },
+    "delivered": 108,
+    "on_time": 95,
+    "late": 13,
+    "expired": 56,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 3295.23,
+    "recon": "0/0",
+    "not_delivered": {
+     "expired, never picked up": 54,
+     "still open at tick 240": 6,
+     "expired after pickup": 2
+    }
+   }
+  },
+  {
+   "id": "hidden_023",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 159
+   },
+   "counts": {
+    "hubs": 3,
+    "orders": 165,
+    "hidden_orders": 6,
+    "storms": 1,
+    "surges": 2,
+    "no_fly_zones": 1,
+    "charging_pads": 7,
+    "blackouts": 0,
+    "recon_zones": 1,
+    "perishable_orders": 46,
+    "relay_opportunities": 1,
+    "fleet_budget": 950
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 548.62,
+    "components": {
+     "delivery_value": 207.74,
+     "ontime_sla": 107.1,
+     "energy_efficiency": 99.08,
+     "fleet_safety": 125.0,
+     "early_bonus": 9.7
+    },
+    "delivered": 83,
+    "on_time": 73,
+    "late": 10,
+    "expired": 73,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 3335.55,
+    "recon": "1/1",
+    "not_delivered": {
+     "expired, never picked up": 71,
+     "still open at tick 240": 9,
+     "expired after pickup": 2
+    }
+   }
+  },
+  {
+   "id": "hidden_024",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 149,
+    "detour": 6
+   },
+   "counts": {
+    "hubs": 3,
+    "orders": 155,
+    "hidden_orders": 0,
+    "storms": 1,
+    "surges": 1,
+    "no_fly_zones": 1,
+    "charging_pads": 8,
+    "blackouts": 0,
+    "recon_zones": 0,
+    "perishable_orders": 40,
+    "relay_opportunities": 0,
+    "fleet_budget": 1000
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 635.9,
+    "components": {
+     "delivery_value": 259.38,
+     "ontime_sla": 135.28,
+     "energy_efficiency": 104.26,
+     "fleet_safety": 125.0,
+     "early_bonus": 11.98
+    },
+    "delivered": 93,
+    "on_time": 82,
+    "late": 11,
+    "expired": 56,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 3224.93,
+    "recon": "0/0",
+    "not_delivered": {
+     "expired, never picked up": 56,
+     "still open at tick 240": 6
+    }
+   }
+  },
+  {
+   "id": "hidden_025",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 161,
+    "detour": 9
+   },
+   "counts": {
+    "hubs": 3,
+    "orders": 170,
+    "hidden_orders": 0,
+    "storms": 1,
+    "surges": 0,
+    "no_fly_zones": 5,
+    "charging_pads": 7,
+    "blackouts": 0,
+    "recon_zones": 0,
+    "perishable_orders": 54,
+    "relay_opportunities": 0,
+    "fleet_budget": 950
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 581.27,
+    "components": {
+     "delivery_value": 223.96,
+     "ontime_sla": 117.02,
+     "energy_efficiency": 105.49,
+     "fleet_safety": 125.0,
+     "early_bonus": 9.8
+    },
+    "delivered": 88,
+    "on_time": 80,
+    "late": 8,
+    "expired": 77,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 3123.68,
+    "recon": "0/0",
+    "not_delivered": {
+     "expired, never picked up": 73,
+     "still open at tick 240": 5,
+     "expired after pickup": 4
+    }
+   }
+  },
+  {
+   "id": "hidden_026",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 182,
+    "detour": 8
+   },
+   "counts": {
+    "hubs": 3,
+    "orders": 190,
+    "hidden_orders": 0,
+    "storms": 1,
+    "surges": 1,
+    "no_fly_zones": 1,
+    "charging_pads": 6,
+    "blackouts": 1,
+    "recon_zones": 0,
+    "perishable_orders": 63,
+    "relay_opportunities": 0,
+    "fleet_budget": 950
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 522.86,
+    "components": {
+     "delivery_value": 186.66,
+     "ontime_sla": 98.78,
+     "energy_efficiency": 104.45,
+     "fleet_safety": 125.0,
+     "early_bonus": 7.97
+    },
+    "delivered": 74,
+    "on_time": 66,
+    "late": 8,
+    "expired": 85,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 2486.38,
+    "recon": "0/0",
+    "not_delivered": {
+     "expired, never picked up": 84,
+     "still open at tick 240": 31,
+     "expired after pickup": 1
+    }
+   }
+  },
+  {
+   "id": "hidden_027",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 198,
+    "detour": 2
+   },
+   "counts": {
+    "hubs": 3,
+    "orders": 200,
+    "hidden_orders": 0,
+    "storms": 1,
+    "surges": 0,
+    "no_fly_zones": 1,
+    "charging_pads": 9,
+    "blackouts": 0,
+    "recon_zones": 0,
+    "perishable_orders": 56,
+    "relay_opportunities": 0,
+    "fleet_budget": 1050
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 780.48,
+    "components": {
+     "delivery_value": 349.79,
+     "ontime_sla": 190.58,
+     "energy_efficiency": 99.68,
+     "fleet_safety": 125.0,
+     "early_bonus": 15.43
+    },
+    "delivered": 154,
+    "on_time": 142,
+    "late": 12,
+    "expired": 37,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 3550.67,
+    "recon": "0/0",
+    "not_delivered": {
+     "expired, never picked up": 35,
+     "still open at tick 240": 9,
+     "expired after pickup": 2
+    }
+   }
+  },
+  {
+   "id": "hidden_028",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 138,
+    "detour": 2
+   },
+   "counts": {
+    "hubs": 3,
+    "orders": 170,
+    "hidden_orders": 30,
+    "storms": 2,
+    "surges": 2,
+    "no_fly_zones": 2,
+    "charging_pads": 6,
+    "blackouts": 0,
+    "recon_zones": 5,
+    "perishable_orders": 58,
+    "relay_opportunities": 0,
+    "fleet_budget": 900
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 607.88,
+    "components": {
+     "delivery_value": 241.54,
+     "ontime_sla": 129.62,
+     "energy_efficiency": 102.69,
+     "fleet_safety": 125.0,
+     "early_bonus": 9.03
+    },
+    "delivered": 95,
+    "on_time": 89,
+    "late": 6,
+    "expired": 69,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 3371.75,
+    "recon": "5/5",
+    "not_delivered": {
+     "expired, never picked up": 67,
+     "still open at tick 240": 6,
+     "expired after pickup": 2
+    }
+   }
+  },
+  {
+   "id": "hidden_029",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 158,
+    "detour": 7
+   },
+   "counts": {
+    "hubs": 3,
+    "orders": 165,
+    "hidden_orders": 0,
+    "storms": 1,
+    "surges": 1,
+    "no_fly_zones": 1,
+    "charging_pads": 5,
+    "blackouts": 1,
+    "recon_zones": 0,
+    "perishable_orders": 112,
+    "relay_opportunities": 0,
+    "fleet_budget": 950
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 529.0,
+    "components": {
+     "delivery_value": 193.09,
+     "ontime_sla": 102.02,
+     "energy_efficiency": 100.96,
+     "fleet_safety": 125.0,
+     "early_bonus": 7.93
+    },
+    "delivered": 87,
+    "on_time": 79,
+    "late": 8,
+    "expired": 71,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 3034.06,
+    "recon": "0/0",
+    "not_delivered": {
+     "expired, never picked up": 70,
+     "still open at tick 240": 7,
+     "expired after pickup": 1
+    }
+   }
+  },
+  {
+   "id": "hidden_030",
+   "errors": [],
+   "checks": [
+    "schema",
+    "every order deliverable",
+    "idle_game",
+    "pads",
+    "blackouts",
+    "recon",
+    "nfz",
+    "storms",
+    "relay",
+    "freshness"
+   ],
+   "order_plans": {
+    "direct": 162,
+    "detour": 9,
+    "recharge": 2
+   },
+   "counts": {
+    "hubs": 4,
+    "orders": 180,
+    "hidden_orders": 7,
+    "storms": 2,
+    "surges": 2,
+    "no_fly_zones": 2,
+    "charging_pads": 8,
+    "blackouts": 6,
+    "recon_zones": 1,
+    "perishable_orders": 48,
+    "relay_opportunities": 32,
+    "fleet_budget": 900
+   },
+   "controller": {
+    "completed": true,
+    "deterministic": true,
+    "within_time_limits": true,
+    "score": 469.16,
+    "components": {
+     "delivery_value": 150.31,
+     "ontime_sla": 80.85,
+     "energy_efficiency": 106.31,
+     "fleet_safety": 125.0,
+     "early_bonus": 6.69
+    },
+    "delivered": 59,
+    "on_time": 54,
+    "late": 5,
+    "expired": 94,
+    "crashed_drones": 0,
+    "nfz_violations": 0,
+    "invalid_actions": 0,
+    "battery_used": 2743.44,
+    "recon": "1/1",
+    "not_delivered": {
+     "expired, never picked up": 94,
+     "still open at tick 240": 27
+    }
+   }
   }
  ]
 }

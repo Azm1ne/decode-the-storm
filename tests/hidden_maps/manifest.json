@@ -268,6 +268,142 @@
     "relays"
    ],
    "file": "tests/hidden_maps/maps/hidden_020.json"
+  },
+  {
+   "id": "hidden_021",
+   "name": "Twin Cities",
+   "seed": 910021,
+   "difficulty": "medium",
+   "group": "geography",
+   "main_challenges": [
+    "two hubs only",
+    "landing choice",
+    "pad queues"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_021.json"
+  },
+  {
+   "id": "hidden_022",
+   "name": "Six Stations",
+   "seed": 910022,
+   "difficulty": "medium",
+   "group": "power",
+   "main_challenges": [
+    "six hubs",
+    "one pad each",
+    "fleet spread",
+    "blackouts"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_022.json"
+  },
+  {
+   "id": "hidden_023",
+   "name": "Stalled Storm",
+   "seed": 910023,
+   "difficulty": "hard",
+   "group": "weather",
+   "main_challenges": [
+    "storm parked on the main hub",
+    "two surges",
+    "storm-aware charging"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_023.json"
+  },
+  {
+   "id": "hidden_024",
+   "name": "Headwind Express",
+   "seed": 910024,
+   "difficulty": "medium",
+   "group": "weather",
+   "main_challenges": [
+    "one-way wind",
+    "expensive return",
+    "land downwind"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_024.json"
+  },
+  {
+   "id": "hidden_025",
+   "name": "Closure Maze",
+   "seed": 910025,
+   "difficulty": "hard",
+   "group": "mixed",
+   "main_challenges": [
+    "five NFZs",
+    "route planning",
+    "timing"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_025.json"
+  },
+  {
+   "id": "hidden_026",
+   "name": "Late Surge",
+   "seed": 910026,
+   "difficulty": "hard",
+   "group": "demand",
+   "main_challenges": [
+    "back-loaded demand",
+    "prepare batteries early",
+    "blackout in the peak"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_026.json"
+  },
+  {
+   "id": "hidden_027",
+   "name": "Feather Freight",
+   "seed": 910027,
+   "difficulty": "easy",
+   "group": "demand",
+   "main_challenges": [
+    "light cargo only",
+    "fleet choice",
+    "batching",
+    "200 orders"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_027.json"
+  },
+  {
+   "id": "hidden_028",
+   "name": "Lost Convoys",
+   "seed": 910028,
+   "difficulty": "extreme",
+   "group": "recon",
+   "main_challenges": [
+    "30 hidden orders",
+    "short overlapping windows",
+    "scouting against delivering",
+    "two storms"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_028.json"
+  },
+  {
+   "id": "hidden_029",
+   "name": "Critical Ward",
+   "seed": 910029,
+   "difficulty": "hard",
+   "group": "perishable",
+   "main_challenges": [
+    "mostly CRITICAL orders",
+    "triage",
+    "perishables",
+    "one-pad hub"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_029.json"
+  },
+  {
+   "id": "hidden_030",
+   "name": "Last Light",
+   "seed": 910030,
+   "difficulty": "extreme",
+   "group": "mixed",
+   "main_challenges": [
+    "overlapping blackouts",
+    "heavy cargo",
+    "long distances",
+    "relays",
+    "battery planning"
+   ],
+   "file": "tests/hidden_maps/maps/hidden_030.json"
   }
  ]
 }
