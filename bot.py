@@ -22,6 +22,8 @@ P = {
     "zone": 130.0,  # assumed reward per hidden order
     "beam": 3,
     "depth": 3,
+    "cap": 10e6,  # planner work allowed per map, about 16 s of CPU on our laptop (limit 30 s)
+    "tick_cap": 4e5,  # and per tick, about 0.7 s (limit 2 s)
 }
 FLEET = ["RUNNER", "RUNNER", "SCOUT", "HEAVY"]
 
@@ -32,8 +34,10 @@ class SkyFleetController:
         self.end = config["max_ticks"]
         self.rng = random.Random(7)
         self.legs: dict = {}
+        self.work = 0  # flight ticks simulated plus order checks: stands in for CPU time, since bots cannot read a clock
         self.signature = None
         self.surge_start: dict = {}
+        self.detour: dict = {}  # drone id: (hub, waypoint) of its flight home
         self.failures: list = []  # planner errors caught by decide(); sim_test.py fails on any
 
     def select_fleet(self, config: dict) -> list[dict]:
@@ -51,6 +55,8 @@ class SkyFleetController:
     # ---------- forecast ----------
     def forecast(self, state: dict) -> None:
         t0 = self.t0 = state["tick"]
+        # allowance so far: grows with the clock, with 60 ticks' worth up front for busy starts
+        self.work_limit = min(self.work + P["tick_cap"], P["cap"] * (t0 + 60) / (self.end + 60))
         self.nfz = state["no_fly_zones"]
         self.quiet = [i for i, s in enumerate(state["storms"]) if s["id"] not in self.surge_start]
         for s in state["storms"]:
@@ -106,6 +112,7 @@ class SkyFleetController:
                 if dist <= r:
                     break
                 k = t + n - self.t0
+                self.work += 1
                 if k >= HORIZON:
                     return 999, 999.0, 999.0, 9, None, aim
                 wx, wy = self.wind[k]
@@ -179,7 +186,7 @@ class SkyFleetController:
         return n, n * spec["base_drain"] + 0.035 * (dist - q[2]), float(n), 0, None, aim
 
     def leg(self, cls: str, x: float, y: float, q: tuple, t: int) -> tuple:
-        """Best of the direct flight and detours around the hazard it meets."""
+        """Best of the direct flight and detours around the hazard it meets; a detour adds its waypoint at the end."""
         key = (cls, x, y, q, t)
         if key in self.legs:
             return self.legs[key]
@@ -195,7 +202,7 @@ class SkyFleetController:
                     alt = self.fly(cls, x, y, [(wx, wy, 12.0), q], t)
                     alt_cost = alt[0] + alt[1] / 9.0 + 40.0 * alt[3]
                     if alt_cost < cost - 0.1:
-                        best, cost = alt, alt_cost
+                        best, cost = alt + ((wx, wy),), alt_cost
         self.legs[key] = best
         return best
 
@@ -217,6 +224,10 @@ class SkyFleetController:
         """Candidate trips [(points, order bitmask, hub or None, charge ticks, route, end state)]."""
         spec, out, now = DRONE_SPECS[cls], [], t
         cap, full = spec["max_payload"], spec["max_battery"]
+        depth, width, waits, waiting = P["depth"], P["beam"], (0, 2, 4, 7, 11), self.waiting
+        if self.work > self.work_limit:  # over budget: one stop ahead, fewer charging times, best 12 orders per hub
+            depth, width, waits = 1, 1, (0, 7)
+            waiting = {h: sorted(os, key=lambda o: -o["val"])[:12] for h, os in waiting.items()}
         starts = [(None, 0, x, y, t, bat, cargo + self.zones, 0.0)]
         for h in self.hubs:
             q = (h["x"], h["y"], 24.0)
@@ -225,11 +236,11 @@ class SkyFleetController:
             if b < P["margin"] * (n > 0) or t + n >= self.end:
                 continue
             room = cap - load
-            pool = cargo + [o for o in self.waiting[h["id"]] if o["weight"] <= room + 1e-6] + self.zones
+            pool = cargo + [o for o in waiting[h["id"]] if o["weight"] <= room + 1e-6] + self.zones
             hx, hy = (x, y) if n == 0 else (h["x"], h["y"])
             dark = self.dark.get(h["id"])
             lit = not (dark and dark[0] <= t + n <= dark[1])
-            for c in (0, 2, 4, 7, 11) if lit else (0,):
+            for c in waits if lit else (0,):
                 if c and b + 9.0 * (c - 2) >= full:
                     break
                 starts.append((h, c, hx, hy, t + n + c, min(full, b + 9.0 * c), pool, 6.25 * hits))
@@ -238,10 +249,11 @@ class SkyFleetController:
             go = t1 + (h is not None)
             spare = 1.0 if h else 0.2  # a drone already on its way must not abort at the doorstep
             # state: rank, points, x, y, tick, battery, storm-weighted ticks, total loaded, mask, route, weight aboard
-            beam = [(0.0, -lost, sx, sy, go, b1, 0.0, load, 0, (), load)]
-            for _ in range(P["depth"]):
+            beam = [(0.0, -lost, sx, sy, go, b1, 0.0, load, 0, (), load, None)]
+            for _ in range(depth):
                 grown = []
-                for _, pts, px, py, pt, pb, ms, w, mask, route, aboard in beam:
+                for _, pts, px, py, pt, pb, ms, w, mask, route, aboard, _ in beam:
+                    self.work += len(pool)
                     for o in pool:
                         if o in route:
                             continue
@@ -254,6 +266,10 @@ class SkyFleetController:
                             gain, stop = (o["val"] if o["from"] <= td <= o["to"] else -1.0), 0
                         else:
                             gain, stop = self.value(o, td, t_load), 1
+                            sx_, sy_ = o["at"][:2] if n else (px, py)
+                            if any(z["start_tick"] <= td <= z["end_tick"]
+                                   and math.hypot(sx_ - z["x"], sy_ - z["y"]) <= z["radius"] for z in self.nfz):
+                                hits, drain = hits + 1, drain + 6.0  # the delivery tick is inside the zone too
                         if gain <= 0.0:
                             continue
                         extra = o["weight"] if fresh_load else 0.0  # was aboard since the hub, so earlier legs pay too
@@ -265,20 +281,28 @@ class SkyFleetController:
                         ex, ey = (o["at"][0], o["at"][1]) if n else (px, py)
                         cost = P["mu"] * (td + stop - now + P["kappa"] * (bat - nb) / 9.0)
                         grown.append((np_ - cost, np_, ex, ey, td + stop, nb, ms + mults,
-                                      w + extra, mask | o["bit"], route + (o,), aboard + extra - o["weight"]))
+                                      w + extra, mask | o["bit"], route + (o,), aboard + extra - o["weight"], (px, py)))
                 if not grown:
                     break
                 grown.sort(key=lambda g: -g[0])
                 for g in grown[:25]:
                     # cargo's delivery circle already reached: (x, y) is exact, so no edge allowance on the way home
                     doorstep = h is None and (g[2], g[3]) == (x, y) and not g[9][-1]["zone"]
-                    dock = 24.0 if doorstep else 5.0
-                    home = self.home(cls, g[2], g[3], g[4], g[5], g[10], spare, dock)
+                    dx, dy, dock = g[2], g[3], 24.0 if doorstep else 5.0
+                    storms = self.storms[min(HORIZON - 1, g[4] - self.t0)]
+                    if dock == 5.0 and not g[9][-1]["zone"] and any(
+                            math.hypot(dx - a, dy - b) <= r + 19.0 for a, b, r in storms):
+                        # a storm makes the last 19 units far dearer than the docking allowance: leave from the real drop point
+                        far = math.hypot(g[11][0] - dx, g[11][1] - dy)
+                        if far > 0.0:
+                            f = min(1.0, 19.0 / far)
+                            dx, dy, dock = dx + (g[11][0] - dx) * f, dy + (g[11][1] - dy) * f, 24.0
+                    home = self.home(cls, dx, dy, g[4], g[5], g[10], spare, dock)
                     if home is None:
                         continue
                     idle = home[0] + P["kappa"] * home[1] / 9.0
-                    out.append((g[0] - P["mu"] * idle, g[8], h, c, g[9], (g[2], g[3], g[4], g[5])))
-                beam = grown[: P["beam"]]
+                    out.append((g[0] - P["mu"] * idle - 6.25 * home[2], g[8], h, c, g[9], (g[2], g[3], g[4], g[5])))
+                beam = grown[:width]
         out.sort(key=lambda c: -c[0])
         return out
 
@@ -296,10 +320,10 @@ class SkyFleetController:
             reserve = spare * (P["margin"] + (P["shock"] * drain if risky else 0.0))
             dark = self.dark.get(h["id"])
             wait = dark[1] - t - n if dark and dark[0] <= t + n <= dark[1] else 0
-            if drain + reserve <= bat and (best is None or n + drain / 9.0 + 30 * hits + wait < best[2]):
-                best = (n, drain, n + drain / 9.0 + 30 * hits + wait)
+            if drain + reserve <= bat and (best is None or n + drain / 9.0 + 30 * hits + wait < best[3]):
+                best = (n, drain, hits, n + drain / 9.0 + 30 * hits + wait)
         if best is None and bat > 1.5 * (self.end - t) + 1.0:
-            return 0, 0.0  # the run ends before the battery does
+            return 0, 0.0, 0  # the run ends before the battery does
         return best
 
     def hover(self, x: float, y: float) -> float:
@@ -403,17 +427,26 @@ class SkyFleetController:
             aim = self.leg(cls, x, y, q, t)[5]
             return aim and {"type": "MOVE", "drone_id": did, "x": aim[0], "y": aim[1], "debug_label": label[:32]}
 
+        if trip is not None or here:
+            self.detour.pop(did, None)
         if trip is None:
             if here is None:
-                def need(h: dict) -> float:
-                    leg = self.leg(cls, x, y, (h["x"], h["y"], 24.0), t)
-                    return leg[1] + 0.12 * d["payload_weight"] * leg[2]
+                ways = [(h, self.leg(cls, x, y, (h["x"], h["y"], 24.0), t)) for h in self.hubs]
+                if did in self.detour:  # detours are redrawn from each position, so the one being flown can drop out
+                    h, via = self.detour[did]
+                    ways.append((h, self.fly(cls, x, y, [(*via, 12.0), (h["x"], h["y"], 24.0)], t) + (via,)))
 
-                h = min(self.hubs, key=need)
-                q = (h["x"], h["y"], 24.0)
-                if need(h) > d["battery"] and d["battery"] > self.hover(x, y):
+                def need(way: tuple) -> float:
+                    return way[1][1] + 0.12 * d["payload_weight"] * way[1][2]
+
+                h, leg = best = min(ways, key=need)
+                self.detour.pop(did, None)
+                if len(leg) > 6:
+                    self.detour[did] = (h, leg[6])
+                if need(best) > d["battery"] and d["battery"] > self.hover(x, y):
                     return None  # hovering until the end beats crashing short of a hub
-                return move(q, "return " + h["id"])
+                return leg[5] and {"type": "MOVE", "drone_id": did, "x": leg[5][0], "y": leg[5][1],
+                                   "debug_label": "return " + h["id"]}
             if d["battery"] < d["max_battery"]:
                 return {"type": "CHARGE", "drone_id": did, "hub_id": here["id"], "debug_label": "top up"}
             return None

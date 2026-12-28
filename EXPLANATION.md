@@ -22,35 +22,43 @@ for the whole team.
 **Battery safety.** A trip is allowed only if the drone can still reach a hub with some battery left. It keeps extra when a
 nearby storm could suddenly grow.
 
+**Time safety.** Bots cannot read a clock, so ours counts its own work. If a huge map uses up the allowance, it plans less deeply
+instead of running over the 30 s CPU limit.
+
 ## Results
 
 | | Starter bot | Our bot |
 |---|---|---|
-| Public score (70% average + 30% worst map) | 151.5 | **654.0** |
-| Valley / Gale / Cold Chain / Frontier | 201 / 177 / 216 / 100 | 730 / 623 / 674 / 641 |
+| Public score (70% average + 30% worst map) | 151.5 | **661.3** |
+| Valley / Gale / Cold Chain / Frontier | 201 / 177 / 216 / 100 | 723 / 662 / 652 / 642 |
 | Crashed drones (4 maps) | 36 | **0** |
 | No-fly zone hits, invalid actions | 0, 0 | 0, 0 |
 
-We also made random practice maps (`sim_test.py`). Testing on 24 new ones exposed 2 crashed drones, which we fixed. On 40 more
-that we never tuned on, the bot averaged **555** (worst 463) with no crashes. CPU is about 3-6 s per map; the limit is 30 s.
+We also tested on 132 random practice maps (`sim_test.py`): average **562**, worst 448, no crashes. Some of these maps helped us find
+and fix bugs. CPU is about 3-5 s on a public map and up to about 14 s on practice maps; the limit is 30 s.
 
 ## What we learned (good for the video)
 
-- **Safety cost us public points, and we kept it.** The crash fixes lowered our public score from 667 to 654, mostly on Gale, but
-  did not hurt the average on 64 fresh maps. We did not tune the bot back to four maps we already know.
-- **Two battery bugs caused most crashes.** The bot forgot the weight of cargo not on its current route. It also sometimes
-  cancelled a delivery at the doorstep, because it had measured the trip home from slightly the wrong spot.
+- **Safety cost us public points, and we kept it.** Our bot once scored 667 on the public maps, but it crashed drones on new
+  maps. The safer bot scores 661 and does not hurt the average on practice maps. We did not tune the bot back to four maps we already know.
+- **Small measuring mistakes caused the crashes.** The bot forgot the weight of cargo not on its current route. It also sometimes
+  cancelled a delivery at the doorstep, because it had measured the trip home from slightly the wrong spot. Inside a storm, that same small error was
+  enough to strand a drone.
+- **Changing your mind mid-flight is dangerous.** Two drones ran out of battery because they redrew their detour every tick. Now a
+  drone flying home remembers the detour it is on.
 - **Doing nothing is not free.** The bot improved once it counted an idle drone as a cost.
 - **A mixed fleet wins.** All-Scout and all-Heavy fleets both scored clearly worse than mixed ones.
 
 ## Trade-offs and honest limits
 
 - **Zero crashes is a test result, not a promise.** If the planner itself ever fails, drones just fly to the nearest hub and charge.
-- **Very harsh maps still hurt us.** On 30 maps built to break the bot, it entered no-fly zones 40 times and crashed 2 drones, and one
-  oversized map took 33 s of CPU, over the 30 s limit.
+- **Very harsh maps still hurt us.** On 60 maps built to break the bot, it still crashed 3 drones (on 2 maps) and entered no-fly
+  zones 21 times. Before the latest fixes it was 7 drones and 119 times.
+- **The CPU limit depends on the judge's computer.** Our two heaviest test maps take 17 s and 23 s on our laptop when nothing else is
+  running, but just over 30 s when it is busy.
 - **No drone-to-drone relays.** They add waiting, earn no extra work credit, and our drones can usually fly direct.
 - **Many heavy orders are skipped.** They are slow to deliver and mostly worth less, so urgent light orders go first.
-- **Gale Corridor (623) and Frontier Relay (641) are our weakest public maps.** Frontier's long distances mean fewer deliveries.
+- **Frontier Relay (642) and Cold Chain (652) are our weakest public maps.** Frontier's long distances mean fewer deliveries.
 - **Our practice maps are guesses** at the hidden ones. On fresh maps three mixed fleets scored about the same, so our exact mix
   is not proven best.
 - **Storm surges give only 10 ticks of warning.** We keep spare battery for them but cannot predict them.

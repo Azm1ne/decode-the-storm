@@ -89,3 +89,45 @@ was only skimmed, not reviewed.
 - **bm_30 crash:** D10_R, tick 78. It delivered inside a surging storm, set off for a second order there, then turned home at tick 72 with
   28 battery and ran out. Exact cause not found.
 - Low scores on single-pad and blackout maps (bm_06, bm_10, bm_19, bm_26) were not investigated.
+
+## 2026-12-28 (night): no-fly pricing, work limiter, two crash causes
+
+"Before" is commit cff0b88. One deterministic run per map; ± is the standard error of per-map differences.
+
+**Corrects the entry above.** "No crashes on seeds 0-107" was luck in part: the same bot crashes on fresh seed 114.
+
+- **No-fly pricing:** applied `docs/pending_nfz_fix.patch` as it was (file removed, it is in git history).
+- **bm_30 crash (cause found):** the get-home check left from the order's centre with docking radius 5, but drones drop from the edge of the
+  circle, up to 19 units farther. In a storm those units cost 2.4x battery at 0.55x speed: predicted 25.9, real 29.4, available 28.0. The
+  check now leaves from the real drop point when a storm covers it. Effect: benchmark +2.5 ± 2.0, seeds 108-131 -1.6 ± 2.0.
+- **Seeds 114 and 68:** `leg()` redraws detours from each new position, so a drone flying home can lose the safe one. On 114 it switched
+  H1, H2, H1 and ran out (cause traced). On 68 it was thrown off around an NFZ (same pattern, not traced as closely; it appeared only after
+  the bm_30 fix changed the drone's schedule). `act()` now keeps the last detour as a candidate. Seeds 0-131: +0.95 ± 0.49.
+- **CPU limiter:** `self.work` counts simulated flight ticks plus order checks, about 1.6-2.1 us each when idle. Over `cap` (10M per map,
+  paced) or `tick_cap` (400k), it plans one stop ahead with fewer charging times and 12 orders per hub. The first two versions were too weak
+  (floors of 13.6M on bm_30 and 14.3M on bm_60). Public and practice maps are unchanged by it (highest 8.2M). bm_30 score 629 to 599.
+
+| Bot | Public | Seeds 0-131 mean / min | bm_01-30 | bm_31-60 | Crashed drones | CPU alone |
+|---|---|---|---|---|---|---|
+| Before | 654.0 | not run in full | 521.1, 40 NFZ, 2 crashes | 434.0, 79 NFZ, 5 crashes | seed 114 | bm_30 33 s |
+| Final | 661.3 | 562.0 / 447.8, 12 NFZ | 528.0, 2 NFZ, 0 crashes | 432.1, 19 NFZ, 3 crashes | none on seeds | bm_30 17 s, bm_60 23 s |
+
+- bm_31-60 were added by someone else (probably Antigravity) at 20:02 while this work was going on; not reviewed. Only bm_60 was used for
+  tuning (the limiter). Remaining crashes: bm_39 (1 drone), bm_55 (2 drones). Not investigated.
+- With 11 processes running, bm_30 and bm_60 measured 31-32.5 s of CPU. Time them alone.
+
+## 2026-12-28 (late night): review of the bm_31-60 report, crash traces, teammate maps
+
+`bot.py` did not change after the entry above. **Corrects it:** bm_31-60 were made by Gemini (Antigravity), confirmed by the user. Its
+`benchmark.py` change (adds `--pack v1|v2`) was read; `generate_benchmarks.py` was not reviewed. bm_01-30 are unchanged in git.
+
+- **Gemini's report** (V2 realistic mean 425.9, 3 crashes, 19 NFZ hits) matches our run. Its "bm_60 33.4 s CPU" is from the bot before the last
+  limiter step (score 457.5; the final bot scores 446.3 and takes 23 s alone, 31 s with 11 processes running).
+- **Refuel or relay planning:** the bot cannot plan "load, recharge at another hub, deliver". Share of order value that no drone can deliver
+  and get home on one charge (calm wind, 5 battery reserve): public maps 0 / 0 / 0 / 3%; bm_36 78%, bm_37 63%, bm_38 49%, bm_39 6%,
+  bm_40 42%. Decision: do not build it for the public-style maps.
+- **bm_39 crash** (D04_H, tick 87): with two orders aboard and 12.3 battery it gave up on O124 at tick 85, just short of the delivery circle,
+  turned for H3 and ran out. Same pattern as seed 44 and bm_30; exact trigger not found. No storm covered it, so the bm_30 fix does not apply.
+- **bm_55** (2 crashes, 10 NFZ) and **bm_56** (9 NFZ): 120-radius zones close over drones or hubs. Traced only briefly.
+- **Teammate maps:** ikat pushed branch `hidden-test-maps` (30 generated maps in `tests/hidden_maps/`, generator, checker). Only the file list
+  was read. The bot has not been run on them, so they are a clean test set.

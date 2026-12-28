@@ -152,7 +152,7 @@ def make_order(
     sp = max(0, min(MAX_TICKS - 2, int(spawn_tick)))
     dl = max(sp + 1, min(MAX_TICKS - 1, int(deadline_tick)))
     ex = max(dl, min(MAX_TICKS - 1, int(expire_tick)))
-    wt = round(max(0.8, min(15.8, float(weight))), 1)
+    wt = round(max(0.8, min(16.0, float(weight))), 1)
     dr = round(float(decay_rate), 3) if perishable else 0.0
     return {
         "id": oid,
@@ -187,7 +187,7 @@ def make_hidden_order(
 ) -> dict[str, Any]:
     rd = max(10, int(rel_deadline))
     re = max(rd + 10, int(rel_expire))
-    wt = round(max(0.8, min(15.8, float(weight))), 1)
+    wt = round(max(0.8, min(16.0, float(weight))), 1)
     dr = round(float(decay_rate), 3) if perishable else 0.0
     return {
         "id": oid,
@@ -2068,37 +2068,1687 @@ def build_bm30() -> dict[str, Any]:
     )
 
 
-SCENARIO_BUILDERS: list[tuple[str, str, Any]] = [
-    ("weather_hazard", "realistic", build_bm01),
-    ("weather_hazard", "realistic", build_bm02),
-    ("weather_hazard", "realistic", build_bm03),
-    ("weather_hazard", "realistic", build_bm04),
-    ("weather_hazard", "realistic", build_bm05),
-    ("infra_blackout", "realistic", build_bm06),
-    ("infra_blackout", "realistic", build_bm07),
-    ("infra_blackout", "realistic", build_bm08),
-    ("infra_blackout", "realistic", build_bm09),
-    ("infra_blackout", "realistic", build_bm10),
-    ("frontier_relay", "realistic", build_bm11),
-    ("frontier_relay", "realistic", build_bm12),
-    ("frontier_relay", "realistic", build_bm13),
-    ("frontier_relay", "realistic", build_bm14),
-    ("frontier_relay", "realistic", build_bm15),
-    ("fleet_weight", "realistic", build_bm16),
-    ("fleet_weight", "realistic", build_bm17),
-    ("fleet_weight", "realistic", build_bm18),
-    ("fleet_weight", "realistic", build_bm19),
-    ("fleet_weight", "realistic", build_bm20),
-    ("cold_bait_waves", "realistic", build_bm21),
-    ("cold_bait_waves", "realistic", build_bm22),
-    ("cold_bait_waves", "realistic", build_bm23),
-    ("cold_bait_waves", "realistic", build_bm24),
-    ("recon_compound", "realistic", build_bm25),
-    ("recon_compound", "realistic", build_bm26),
-    ("edge_case", "edge_case", build_bm27),
-    ("edge_case", "edge_case", build_bm28),
-    ("edge_case", "edge_case", build_bm29),
-    ("edge_case", "edge_case", build_bm30),
+# ---------------------------------------------------------------------------
+# PACK V2 — 30 Even Harder Adversarial & Edge-Case Maps (bm_31..bm_60)
+# ---------------------------------------------------------------------------
+
+# V2 Family 1 — Multi-Obstacle Hazard Labyrinths (bm_31..bm_35, realistic)
+
+
+def build_bm31() -> dict[str, Any]:
+    rng = random.Random(4031)
+    hubs = [
+        make_hub("H1", "West Entry", 110, 500, 3),
+        make_hub("H2", "NE Exit", 890, 250, 2),
+        make_hub("H3", "SE Exit", 890, 750, 2),
+    ]
+    orders = []
+    for i in range(175):
+        h = rng.choice(hubs)
+        if rng.random() < 0.80:
+            if h["id"] == "H1":
+                x, y = rng.uniform(720, 950), rng.uniform(60, 940)
+            else:
+                x, y = rng.uniform(50, 260), rng.uniform(60, 940)
+        else:
+            x, y = sample_order_pos(rng, h, 140, 400)
+        d = dist(h["x"], h["y"], x, y)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(
+            rng, pri, d, perish_prob=0.68, wt_range_small=(1.5, 4.0), wt_range_big=(4.1, 12.0),
+            slack_bonus=0.03 * max(0.0, d - 300.0),
+        )
+        t = rng.randint(0, 195)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    nfzs = [
+        make_nfz("NFZ-1", 360, 220, 135, 30, 145),
+        make_nfz("NFZ-2", 360, 420, 120, 40, 155),
+        make_nfz("NFZ-3", 640, 780, 135, 50, 175),
+        make_nfz("NFZ-4", 640, 580, 120, 60, 185),
+        make_nfz("NFZ-5", 500, 500, 110, 165, 225),
+    ]
+    storms = [
+        make_storm("S1", 500, 500, 1.4, -2.2, 80, [
+            {"warn_tick": 65, "start_tick": 75, "end_tick": 120, "surge_radius": 120},
+            {"warn_tick": 155, "start_tick": 165, "end_tick": 210, "surge_radius": 122},
+        ])
+    ]
+    wind = make_wind([(0, 15, -10), (55, -16, 12), (115, 16, 14), (175, -15, -13)])
+    return base_scenario(
+        "bm_31_chicane_slalom", "Chicane Slalom", "coastal_gale", 4031, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="Overlapping S-curve double-baffle NFZs and late center seal forcing multi-turn detours.",
+    )
+
+
+def build_bm32() -> dict[str, Any]:
+    rng = random.Random(4032)
+    hubs = [
+        make_hub("H1", "Siege NW", 200, 260, 2),
+        make_hub("H2", "Siege NE", 800, 260, 2),
+        make_hub("H3", "Siege S", 500, 800, 2),
+    ]
+    orders = []
+    for i in range(170):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 180, 480)
+        d = dist(h["x"], h["y"], x, y)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.30, 0.35, 0.35])[0]
+        p = standard_order_params(rng, pri, d, perish_prob=0.72, wt_range_big=(4.1, 12.0))
+        t = rng.randint(0, 198)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    storms = [
+        make_storm("S1", 420, 340, 2.2, 1.5, 68, [
+            {"warn_tick": 10, "start_tick": 20, "end_tick": 36, "surge_radius": 82},
+            {"warn_tick": 60, "start_tick": 70, "end_tick": 115, "surge_radius": 145},
+            {"warn_tick": 160, "start_tick": 170, "end_tick": 215, "surge_radius": 148},
+        ]),
+        make_storm("S2", 600, 560, -2.1, -1.6, 68, [
+            {"warn_tick": 14, "start_tick": 24, "end_tick": 40, "surge_radius": 82},
+            {"warn_tick": 110, "start_tick": 120, "end_tick": 165, "surge_radius": 144},
+        ]),
+        make_storm("S3", 360, 620, 1.9, -2.1, 68, [
+            {"warn_tick": 18, "start_tick": 28, "end_tick": 44, "surge_radius": 82},
+            {"warn_tick": 85, "start_tick": 95, "end_tick": 140, "surge_radius": 142},
+            {"warn_tick": 175, "start_tick": 185, "end_tick": 225, "surge_radius": 146},
+        ]),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 480, 460, 85, 55, 125),
+        make_nfz("NFZ-2", 520, 540, 85, 130, 200),
+    ]
+    wind = make_wind([(0, 14, -9), (50, -16, 11), (100, 15, 13), (150, -17, -11), (200, 14, -12)])
+    return base_scenario(
+        "bm_32_storm_prison_siege", "Storm Prison Siege", "coastal_gale", 4032, 900, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="Small decoy surges silence shock reserve before massive r=142..148 storm surges hit.",
+    )
+
+
+def build_bm33() -> dict[str, Any]:
+    rng = random.Random(4033)
+    hubs = [
+        make_hub("H1", "Jet West", 160, 280, 3),
+        make_hub("H2", "Jet East", 840, 280, 2),
+        make_hub("H3", "Jet South", 500, 800, 2),
+    ]
+    orders = []
+    for i in range(165):
+        h = rng.choice(hubs)
+        if rng.random() < 0.70:
+            for _ in range(100):
+                x, y = sample_order_pos(rng, h, 320, 620)
+                if abs(x - h["x"]) >= 320:
+                    break
+        else:
+            x, y = sample_order_pos(rng, h, 160, 420)
+        d = dist(h["x"], h["y"], x, y)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(
+            rng, pri, d, perish_prob=0.58, small_prob=0.30,
+            wt_range_small=(2.0, 4.0), wt_range_big=(4.1, 13.0),
+            slack_bonus=0.025 * d,
+        )
+        t = rng.randint(0, 195)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    wind_entries = []
+    for idx, t in enumerate(range(0, 226, 25)):
+        sx = 1.0 if idx % 2 == 0 else -1.0
+        sy = -1.0 if (idx // 2) % 2 == 0 else 1.0
+        wind_entries.append((t, sx * rng.uniform(31, 36), sy * rng.uniform(6, 12)))
+    storms = [
+        make_storm("S1", 300, 420, 2.6, 1.8, 84, [
+            {"warn_tick": 50, "start_tick": 60, "end_tick": 105, "surge_radius": 124},
+            {"warn_tick": 145, "start_tick": 155, "end_tick": 200, "surge_radius": 126},
+        ]),
+        make_storm("S2", 700, 560, -2.6, -1.8, 82, [
+            {"warn_tick": 90, "start_tick": 100, "end_tick": 145, "surge_radius": 122},
+        ]),
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 460, 88, 75, 155)]
+    return base_scenario(
+        "bm_33_jet_stream_wall", "Jet Stream Wall", "mountain_frontier", 4033, 950, 14,
+        hubs, orders, make_wind(wind_entries), storms=storms, no_fly_zones=nfzs,
+        description="Brutal +/-36 jet-stream reversals every 25 ticks causing 11-12.6u/tick drift.",
+    )
+
+
+def build_bm34() -> dict[str, Any]:
+    rng = random.Random(4034)
+    hubs = [
+        make_hub("H1", "Cage NW", 140, 140, 2),
+        make_hub("H2", "Cage NE", 860, 140, 2),
+        make_hub("H3", "Cage SW", 140, 860, 2),
+        make_hub("H4", "Cage SE", 860, 860, 2),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 500, 310, 105, 30, 135),
+        make_nfz("NFZ-2", 690, 500, 105, 45, 165),
+        make_nfz("NFZ-3", 500, 690, 105, 65, 195),
+        make_nfz("NFZ-4", 310, 500, 105, 95, 220),
+        make_nfz("NFZ-5", 500, 310, 105, 150, 230),
+    ]
+    orders = []
+    for i in range(175):
+        h = rng.choice(hubs)
+        if rng.random() < 0.75:
+            x, y = rng.uniform(350, 650), rng.uniform(350, 650)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.20, 0.30, 0.50])[0]
+            rew = rng.uniform(175, 275)
+        else:
+            x, y = sample_order_pos(rng, h, 160, 440)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+            rew = rng.uniform(110, 190)
+        d = dist(h["x"], h["y"], x, y)
+        p = standard_order_params(
+            rng, pri, d, perish_prob=0.55, slack_bonus=0.02 * max(0.0, d - 320.0)
+        )
+        t = rng.randint(0, 195)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                rew, p["perishable"], p["decay_rate"],
+            )
+        )
+    storms = [
+        make_storm("S1", 500, 500, 1.6, -1.6, 74, [
+            {"warn_tick": 80, "start_tick": 90, "end_tick": 140, "surge_radius": 112}
+        ])
+    ]
+    wind = make_wind([(0, 11, -7), (65, -13, 9), (130, 12, 10), (190, -10, -11)])
+    return base_scenario(
+        "bm_34_nfz_ring_cage", "NFZ Ring Cage", "urban_night", 4034, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="Rotating 4-wall NFZ cage enclosing high-value CRITICAL orders (T ~ 115k).",
+    )
+
+
+def build_bm35() -> dict[str, Any]:
+    rng = random.Random(4035)
+    hubs = [
+        make_hub("H1", "North Coast W", 150, 95, 2),
+        make_hub("H2", "North Coast C", 500, 95, 3),
+        make_hub("H3", "North Coast E", 850, 95, 2),
+    ]
+    orders = []
+    for i in range(160):
+        h = rng.choice(hubs)
+        if rng.random() < 0.75:
+            x, y = rng.uniform(60, 940), rng.uniform(660, 945)
+            d = dist(h["x"], h["y"], x, y)
+            slack = rng.randint(44, 74)
+        else:
+            x, y = sample_order_pos(rng, h, 150, 420)
+            d = dist(h["x"], h["y"], x, y)
+            slack = rng.randint(24, 46)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, d, perish_prob=0.50, wt_range_big=(4.1, 12.0))
+        t = rng.randint(0, 190)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + slack, t + slack + p["grace"],
+                p["base_reward"] * 1.15, p["perishable"], p["decay_rate"],
+            )
+        )
+    nfzs = [
+        make_nfz("NFZ-1", 220, 420, 140, 35, 140),
+        make_nfz("NFZ-2", 780, 420, 140, 55, 165),
+        make_nfz("NFZ-3", 500, 420, 105, 160, 225),
+    ]
+    storms = [
+        make_storm("S1", 500, 420, 2.0, -1.2, 85, [
+            {"warn_tick": 65, "start_tick": 75, "end_tick": 125, "surge_radius": 130},
+            {"warn_tick": 155, "start_tick": 165, "end_tick": 210, "surge_radius": 128},
+        ])
+    ]
+    wind = make_wind([(0, 8, -22), (55, -10, 22), (110, 9, -23), (165, -8, 22)])
+    return base_scenario(
+        "bm_35_razor_coast_pinch", "Razor Coast Pinch", "archipelago", 4035, 900, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="North-coast hubs cut off from southern islands by dual r=140 NFZs and +/-22 N-S shear.",
+    )
+
+
+# V2 Family 2 — Mandatory Relay & Refuel Frontiers (bm_36..bm_40, realistic)
+
+
+def build_bm36() -> dict[str, Any]:
+    rng = random.Random(4036)
+    hubs = [
+        make_hub("H1", "West Depot", 80, 500, 3),
+        make_hub("H2", "Mid Refuel", 490, 500, 3),
+        make_hub("H3", "North Refuel", 490, 140, 2),
+    ]
+    orders = []
+    for i in range(160):
+        if rng.random() < 0.85:
+            h = hubs[0]
+            x, y = rng.uniform(830, 960), rng.uniform(120, 880)
+            wt = rng.uniform(5.5, 14.5)
+            slack = rng.randint(55, 85)
+            rew = rng.uniform(150, 230)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.30, 0.40, 0.30])[0]
+            perish = False
+            decay = 0.0
+        else:
+            h = rng.choice(hubs[1:])
+            x, y = sample_order_pos(rng, h, 140, 360)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.40, 0.35, 0.25])[0]
+            p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.40)
+            wt, slack, rew, perish, decay = p["weight"], p["slack"], p["base_reward"], p["perishable"], p["decay_rate"]
+        t = rng.randint(0, 178)
+        grace = rng.randint(20, 35)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], round(wt, 1), pri,
+                t, t + slack, t + slack + grace, rew, perish, decay,
+            )
+        )
+    storms = [
+        make_storm("S1", 680, 380, -1.5, 2.2, 76, [
+            {"warn_tick": 70, "start_tick": 80, "end_tick": 125, "surge_radius": 114}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 300, 350, 85, 80, 145)]
+    wind = make_wind([(0, -14, 4), (80, -16, -5), (160, 12, 4)])
+    return base_scenario(
+        "bm_36_impossible_without_refuel", "Impossible Without Refuel", "mountain_frontier", 4036, 1050, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="85% of orders are 5.5-14.5kg hauls 760-940u east of H1 with zero Scout-eligible freight.",
+    )
+
+
+def build_bm37() -> dict[str, Any]:
+    rng = random.Random(4037)
+    hubs = [
+        make_hub("H1", "Chain Start", 90, 90, 3),
+        make_hub("H2", "Bridge 1", 360, 360, 2),
+        make_hub("H3", "Bridge 2", 640, 640, 2),
+        make_hub("H4", "Chain End", 910, 910, 1),
+    ]
+    orders = []
+    for i in range(165):
+        if rng.random() < 0.75:
+            h = hubs[0]
+            x, y = sample_point_in_ring(rng, hubs[3]["x"], hubs[3]["y"], 25, 190)
+            d = dist(h["x"], h["y"], x, y)
+            if d < 920:
+                x, y = sample_order_pos(rng, h, 920, 1200)
+            wt = rng.uniform(4.5, 13.5)
+            slack = rng.randint(60, 90)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+            rew = rng.uniform(155, 240)
+            perish, decay = False, 0.0
+        else:
+            h = rng.choice(hubs)
+            x, y = sample_order_pos(rng, h, 180, 460)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.40, 0.35, 0.25])[0]
+            p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.35)
+            wt, slack, rew, perish, decay = p["weight"], p["slack"], p["base_reward"], p["perishable"], p["decay_rate"]
+        t = rng.randint(0, 175)
+        grace = rng.randint(20, 34)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], round(wt, 1), pri,
+                t, t + slack, t + slack + grace, rew, perish, decay,
+            )
+        )
+    blackouts = [
+        make_blackout("BO-1", "H2", 55, 100),
+        make_blackout("BO-2", "H3", 105, 150),
+        make_blackout("BO-3", "H4", 155, 205),
+    ]
+    storms = [
+        make_storm("S1", 500, 500, 2.2, -2.2, 80, [
+            {"warn_tick": 70, "start_tick": 80, "end_tick": 125, "surge_radius": 118}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 500, 86, 125, 185)]
+    wind = make_wind([(0, -15, -13), (60, 15, 13), (120, -16, -14), (180, 14, 12)])
+    return base_scenario(
+        "bm_37_relay_with_blackout_bridge", "Relay With Blackout Bridge", "archipelago", 4037, 1000, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs, hub_blackouts=blackouts,
+        description="920-1200u diagonal relay chain with rolling blackouts disabling each bridge hub in turn.",
+    )
+
+
+def build_bm38() -> dict[str, Any]:
+    rng = random.Random(4038)
+    hubs = [
+        make_hub("H1", "Gorge Mouth", 100, 500, 3),
+        make_hub("H2", "Gorge Relay", 520, 500, 2),
+        make_hub("H3", "Gorge South", 520, 860, 2),
+    ]
+    orders = []
+    for i in range(155):
+        if rng.random() < 0.75:
+            h = hubs[0]
+            x, y = rng.uniform(780, 955), rng.uniform(100, 900)
+            wt = rng.uniform(4.5, 12.5)
+            slack = rng.randint(48, 78)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+            rew = rng.uniform(145, 225)
+            perish, decay = False, 0.0
+        else:
+            h = rng.choice(hubs[1:])
+            x, y = sample_order_pos(rng, h, 140, 380)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.40, 0.35, 0.25])[0]
+            p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.40)
+            wt, slack, rew, perish, decay = p["weight"], p["slack"], p["base_reward"], p["perishable"], p["decay_rate"]
+        t = rng.randint(0, 182)
+        grace = rng.randint(20, 34)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], round(wt, 1), pri,
+                t, t + slack, t + slack + grace, rew, perish, decay,
+            )
+        )
+    wind = make_wind([(0, -25, 3), (60, -28, -4), (120, -26, 4), (185, 18, -3)])
+    storms = [
+        make_storm("S1", 700, 500, -1.2, 2.4, 78, [
+            {"warn_tick": 65, "start_tick": 75, "end_tick": 120, "surge_radius": 116}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 320, 620, 84, 75, 140)]
+    return base_scenario(
+        "bm_38_headwind_gorge_relay", "Headwind Gorge Relay", "mountain_frontier", 4038, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="Sustained -28 headwind slashing Heavy outbound speed in half across an eastern frontier.",
+    )
+
+
+def build_bm39() -> dict[str, Any]:
+    rng = random.Random(4039)
+    hubs = [
+        make_hub("H1", "Mainland N", 120, 240, 3),
+        make_hub("H2", "Mainland S", 120, 760, 3),
+        make_hub("H3", "Forward 1-Pad", 850, 500, 1),
+    ]
+    orders = []
+    for i in range(165):
+        if rng.random() < 0.65:
+            h = rng.choice([hubs[0], hubs[1]])
+            x, y = rng.uniform(700, 955), rng.uniform(80, 920)
+            slack = rng.randint(44, 72)
+        else:
+            h = hubs[2]
+            x, y = rng.uniform(150, 450), rng.uniform(120, 880)
+            slack = rng.randint(40, 66)
+        d = dist(h["x"], h["y"], x, y)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, d, perish_prob=0.45, wt_range_big=(4.1, 12.0))
+        t = rng.randint(0, 185)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + slack, t + slack + p["grace"],
+                p["base_reward"] * 1.15, p["perishable"], p["decay_rate"],
+            )
+        )
+    blackouts = [
+        make_blackout("BO-1", "H3", 50, 105),
+        make_blackout("BO-2", "H3", 135, 190),
+    ]
+    storms = [
+        make_storm("S1", 600, 480, 1.8, -2.2, 80, [
+            {"warn_tick": 60, "start_tick": 70, "end_tick": 115, "surge_radius": 118},
+            {"warn_tick": 145, "start_tick": 155, "end_tick": 195, "surge_radius": 118},
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 520, 500, 88, 95, 160)]
+    wind = make_wind([(0, -16, 6), (70, 15, -7), (145, -17, -6)])
+    return base_scenario(
+        "bm_39_no_return_island_trap", "No Return Island Trap", "archipelago", 4039, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs, hub_blackouts=blackouts,
+        description="Forward 1-pad island hub blacks out 110 of 240 ticks, stranding careless outbound runs.",
+    )
+
+
+def build_bm40() -> dict[str, Any]:
+    rng = random.Random(4040)
+    hubs = [
+        make_hub("H1", "NW Pole", 110, 110, 2),
+        make_hub("H2", "SE Pole", 890, 890, 2),
+    ]
+    orders = []
+    for i in range(155):
+        h = rng.choice(hubs)
+        for _ in range(150):
+            if rng.random() < 0.60:
+                if rng.random() < 0.5:
+                    x, y = rng.uniform(650, 940), rng.uniform(60, 350)
+                else:
+                    x, y = rng.uniform(60, 350), rng.uniform(650, 940)
+                d_near = min(dist(x, y, z["x"], z["y"]) for z in hubs)
+                if 550 <= d_near <= 780:
+                    break
+            else:
+                x, y = rng.uniform(260, 740), rng.uniform(260, 740)
+                d_near = min(dist(x, y, z["x"], z["y"]) for z in hubs)
+                if 400 <= d_near <= 620:
+                    break
+        else:
+            x, y = 800.0, 200.0
+        d = dist(h["x"], h["y"], x, y)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, d, perish_prob=0.40, wt_range_big=(4.1, 12.5))
+        slack = rng.randint(44, 72)
+        t = rng.randint(0, 185)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + slack, t + slack + p["grace"],
+                p["base_reward"] * 1.15, p["perishable"], p["decay_rate"],
+            )
+        )
+    storms = [
+        make_storm("S1", 500, 300, 2.0, 2.4, 84, [
+            {"warn_tick": 55, "start_tick": 65, "end_tick": 110, "surge_radius": 124},
+            {"warn_tick": 150, "start_tick": 160, "end_tick": 200, "surge_radius": 124},
+        ]),
+        make_storm("S2", 500, 700, -2.0, -2.4, 82, [
+            {"warn_tick": 100, "start_tick": 110, "end_tick": 155, "surge_radius": 122},
+        ]),
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 500, 92, 85, 155)]
+    wind = make_wind([(0, 16, -16), (60, -17, 17), (120, 18, 14), (180, -16, -16)])
+    return base_scenario(
+        "bm_40_twin_pole_ocean", "Twin Pole Ocean", "archipelago", 4040, 850, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="Only 2 corner hubs 1103u apart; 60% of orders lie 550-780u from BOTH hubs.",
+    )
+
+
+# V2 Family 3 — Infrastructure Apocalypse (bm_41..bm_45, realistic)
+
+
+def build_bm41() -> dict[str, Any]:
+    rng = random.Random(4041)
+    hubs = [
+        make_hub("H1", "West Single", 260, 500, 1),
+        make_hub("H2", "East Single", 740, 500, 1),
+    ]
+    orders = []
+    for i in range(190):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 220, 480)
+        d = dist(h["x"], h["y"], x, y)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(
+            rng, pri, d, perish_prob=0.68, wt_range_small=(1.5, 4.0), wt_range_big=(4.1, 11.5)
+        )
+        t = rng.randint(0, 200)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    storms = [
+        make_storm("S1", 500, 480, 2.0, -2.1, 78, [
+            {"warn_tick": 70, "start_tick": 80, "end_tick": 125, "surge_radius": 114}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 500, 82, 115, 175)]
+    wind = make_wind([(0, 13, -7), (75, -14, 8), (150, 12, 9)])
+    return base_scenario(
+        "bm_41_two_pad_famine", "Two Pad Famine", "urban_night", 4041, 1050, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="Only 2 charging pads across the entire map supporting 9-10 drones and 190 orders.",
+    )
+
+
+def build_bm42() -> dict[str, Any]:
+    rng = random.Random(4042)
+    hubs = [
+        make_hub("H1", "Blitz NW", 200, 250, 1),
+        make_hub("H2", "Blitz NE", 800, 250, 1),
+        make_hub("H3", "Blitz S", 500, 790, 1),
+    ]
+    blackouts = [
+        make_blackout("BO-1", "H1", 25, 75),
+        make_blackout("BO-2", "H2", 55, 110),
+        make_blackout("BO-3", "H3", 90, 145),
+        make_blackout("BO-4", "H1", 125, 180),
+        make_blackout("BO-5", "H2", 160, 215),
+        make_blackout("BO-6", "H3", 185, 230),
+    ]
+    bo_windows = [
+        ("H1", 20, 70, 22),
+        ("H2", 50, 105, 22),
+        ("H3", 85, 140, 22),
+        ("H1", 120, 175, 22),
+        ("H2", 155, 200, 16),
+        ("H3", 180, 205, 16),
+    ]
+    orders = []
+    oid = 1
+    for hid, t0, t1, count in bo_windows:
+        h = next(z for z in hubs if z["id"] == hid)
+        for _ in range(count):
+            x, y = sample_order_pos(rng, h, 150, 420)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.25, 0.35, 0.40])[0]
+            p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.68)
+            t = rng.randint(t0, t1)
+            orders.append(
+                make_order(
+                    f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+                    t, t + p["slack"], t + p["slack"] + p["grace"],
+                    p["base_reward"], p["perishable"], p["decay_rate"],
+                )
+            )
+            oid += 1
+    while len(orders) < 185:
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 420)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.60)
+        t = rng.randint(0, 200)
+        orders.append(
+            make_order(
+                f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+        oid += 1
+    storms = [
+        make_storm("S1", 500, 460, 2.2, -1.8, 76, [
+            {"warn_tick": 80, "start_tick": 90, "end_tick": 135, "surge_radius": 114}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 440, 80, 75, 140)]
+    wind = make_wind([(0, 12, -8), (65, -13, 9), (135, 12, 10), (195, -11, -8)])
+    return base_scenario(
+        "bm_42_blackout_blitzkrieg", "Blackout Blitzkrieg", "urban_night", 4042, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs, hub_blackouts=blackouts,
+        description="1-pad hubs under nonstop overlapping blackouts leaving only 1-2 pads live from tick 25-230.",
+    )
+
+
+def build_bm43() -> dict[str, Any]:
+    rng = random.Random(4043)
+    hubs = [
+        make_hub("H1", "Winter NW", 210, 270, 2),
+        make_hub("H2", "Winter NE", 790, 270, 2),
+        make_hub("H3", "Winter S", 500, 790, 1),
+    ]
+    blackouts = [
+        make_blackout("BO-1A", "H1", 85, 145),
+        make_blackout("BO-1B", "H2", 85, 145),
+        make_blackout("BO-1C", "H3", 85, 145),
+    ]
+    orders = []
+    for i in range(170):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 420)
+        if i < 70:
+            t = rng.randint(80, 142)
+            pri = rng.choices(["URGENT", "CRITICAL"], [0.35, 0.65])[0]
+        else:
+            t = rng.choice([rng.randint(0, 75), rng.randint(150, 200)])
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.50, 0.30, 0.20])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.60)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    storms = [
+        make_storm("S1", 500, 480, -2.1, 1.9, 80, [
+            {"warn_tick": 80, "start_tick": 90, "end_tick": 140, "surge_radius": 120}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 500, 82, 100, 155)]
+    wind = make_wind([(0, -13, 6), (75, 14, -8), (155, -13, -7)])
+    return base_scenario(
+        "bm_43_long_dark_winter", "Long Dark Winter", "mountain_frontier", 4043, 900, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs, hub_blackouts=blackouts,
+        description="Simultaneous 60-tick ALL-hub blackout during which 70 CRITICAL/URGENT orders spawn.",
+    )
+
+
+def build_bm44() -> dict[str, Any]:
+    rng = random.Random(4044)
+    hubs = [
+        make_hub("H1", "Core Monopoly", 500, 500, 1),
+        make_hub("H2", "Rim NW", 210, 250, 2),
+        make_hub("H3", "Rim NE", 790, 250, 2),
+        make_hub("H4", "Rim S", 500, 840, 2),
+    ]
+    orders = []
+    for i in range(200):
+        if rng.random() < 0.95:
+            h = hubs[0]
+            x, y = sample_order_pos(rng, h, 180, 460)
+        else:
+            h = rng.choice(hubs[1:])
+            x, y = sample_order_pos(rng, h, 130, 350)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.60)
+        t = rng.randint(0, 200)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    blackouts = [
+        make_blackout("BO-1", "H1", 65, 105),
+        make_blackout("BO-2", "H1", 155, 195),
+    ]
+    storms = [
+        make_storm("S1", 510, 510, 0.6, -0.5, 82, [
+            {"warn_tick": 55, "start_tick": 65, "end_tick": 110, "surge_radius": 122},
+            {"warn_tick": 145, "start_tick": 155, "end_tick": 200, "surge_radius": 124},
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 360, 380, 80, 100, 160)]
+    wind = make_wind([(0, 9, -6), (70, -10, 7), (145, 11, 8)])
+    return base_scenario(
+        "bm_44_monopoly_starvation", "Monopoly Starvation", "valley", 4044, 900, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs, hub_blackouts=blackouts,
+        description="95% of orders from a single 1-pad hub camped by a surging storm and blacked out twice.",
+    )
+
+
+def build_bm45() -> dict[str, Any]:
+    rng = random.Random(4045)
+    hubs = [
+        make_hub("H1", "Cold NW", 220, 260, 1),
+        make_hub("H2", "Cold NE", 780, 260, 1),
+        make_hub("H3", "Cold S", 500, 780, 2),
+    ]
+    orders = []
+    for i in range(195):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 160, 420)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.25, 0.35, 0.40])[0]
+        p = standard_order_params(
+            rng, pri, dist(h["x"], h["y"], x, y),
+            perish_prob=0.85, decay_range=(0.050, 0.070), allow_std_perish=True,
+        )
+        t = rng.randint(0, 200)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    blackouts = [
+        make_blackout("BO-1", "H3", 65, 110),
+        make_blackout("BO-2", "H1", 130, 175),
+    ]
+    storms = [
+        make_storm("S1", 500, 480, 2.2, -1.9, 78, [
+            {"warn_tick": 75, "start_tick": 85, "end_tick": 130, "surge_radius": 114}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 480, 80, 115, 175)]
+    wind = make_wind([(0, 11, 7), (75, -13, -7), (150, 12, -8)])
+    return base_scenario(
+        "bm_45_pad_contention_cold_chain", "Pad Contention Cold Chain", "urban_night", 4045, 1000, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs, hub_blackouts=blackouts,
+        description="4 pads, 2 blackouts, and 85% extreme-decay (5-7%/tick) perishables punishing any queue wait.",
+    )
+
+
+# V2 Family 4 — Extreme Fleet, Capacity & Economic Distortion (bm_46..bm_50, realistic)
+
+
+def build_bm46() -> dict[str, Any]:
+    rng = random.Random(4046)
+    hubs = [
+        make_hub("H1", "Titan W", 200, 250, 3),
+        make_hub("H2", "Titan E", 800, 250, 2),
+        make_hub("H3", "Titan S", 500, 790, 2),
+    ]
+    orders = []
+    for i in range(155):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 150, 420)
+        wt = rng.uniform(9.5, 15.8) if rng.random() < 0.90 else rng.uniform(4.5, 7.4)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.45)
+        slack = rng.randint(30, 58)
+        t = rng.randint(0, 195)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], round(wt, 1), pri,
+                t, t + slack, t + slack + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    storms = [
+        make_storm("S1", 500, 480, 2.1, -1.7, 80, [
+            {"warn_tick": 70, "start_tick": 80, "end_tick": 125, "surge_radius": 116}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 480, 450, 82, 115, 175)]
+    wind = make_wind([(0, 10, -6), (75, -12, 8), (150, 11, 7)])
+    return base_scenario(
+        "bm_46_titan_cargo_only", "Titan Cargo Only", "mountain_frontier", 4046, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="90% ultra-heavy 9.5-15.8kg (1 order per Heavy, 0% Scout-carryable) — leaves 75% of fleet useless.",
+    )
+
+
+def build_bm47() -> dict[str, Any]:
+    rng = random.Random(4047)
+    hubs = [
+        make_hub("H1", "Frugal NW", 240, 260, 2),
+        make_hub("H2", "Frugal NE", 760, 260, 2),
+        make_hub("H3", "Frugal S", 500, 770, 2),
+    ]
+    orders = []
+    for i in range(165):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 390)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.40, 0.35, 0.25])[0]
+        p = standard_order_params(
+            rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.55,
+            wt_range_small=(1.2, 4.0), wt_range_big=(4.1, 9.5),
+        )
+        t = rng.randint(0, 200)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    storms = [
+        make_storm("S1", 500, 480, 1.9, -1.8, 78, [
+            {"warn_tick": 65, "start_tick": 75, "end_tick": 120, "surge_radius": 112}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 440, 78, 110, 170)]
+    blackouts = [make_blackout("BO-1", "H2", 90, 130)]
+    wind = make_wind([(0, 10, -5), (70, -11, 7), (140, 10, 8)])
+    return base_scenario(
+        "bm_47_micro_budget_350", "Micro Budget 350", "valley", 4047, 350, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs, hub_blackouts=blackouts,
+        description="Extreme budget 350 (2-4 drones) trying to hit 50 deliveries for efficiency coverage.",
+    )
+
+
+def build_bm48() -> dict[str, Any]:
+    rng = random.Random(4048)
+    hubs = [
+        make_hub("H1", "Trio NW", 200, 250, 2),
+        make_hub("H2", "Trio NE", 800, 250, 2),
+        make_hub("H3", "Trio S", 500, 790, 2),
+    ]
+    orders = []
+    oid = 1
+    while len(orders) < 170:
+        h = rng.choice(hubs)
+        cx, cy = sample_order_pos(rng, h, 150, 380)
+        n_cl = rng.randint(4, 6)
+        t_base = rng.randint(0, 195)
+        for _ in range(n_cl):
+            if len(orders) >= 170:
+                break
+            x, y = sample_point_in_ring(rng, cx, cy, 0, 30)
+            wt = rng.uniform(1.5, 3.5) if rng.random() < 0.65 else rng.uniform(8.0, 12.0)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+            p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.45)
+            t = min(202, t_base + rng.randint(0, 3))
+            orders.append(
+                make_order(
+                    f"O{oid:03d}", x, y, h["id"], round(wt, 1), pri,
+                    t, t + p["slack"], t + p["slack"] + p["grace"],
+                    p["base_reward"], p["perishable"], p["decay_rate"],
+                )
+            )
+            oid += 1
+    storms = [
+        make_storm("S1", 500, 480, 2.2, -1.8, 80, [
+            {"warn_tick": 70, "start_tick": 80, "end_tick": 125, "surge_radius": 114}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 500, 80, 120, 180)]
+    wind = make_wind([(0, 12, -7), (70, -13, 9), (145, 11, 9)])
+    return base_scenario(
+        "bm_48_three_drone_cap", "Three Drone Cap", "coastal_gale", 4048, 1200, 3,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="Budget 1200 capped at max_fleet_size=3 with 4-6 order clusters demanding max batching.",
+    )
+
+
+def build_bm49() -> dict[str, Any]:
+    rng = random.Random(4049)
+    hubs = [
+        make_hub("H1", "Hyper NW", 200, 240, 2),
+        make_hub("H2", "Hyper NE", 800, 240, 2),
+        make_hub("H3", "Hyper SW", 200, 760, 2),
+        make_hub("H4", "Hyper SE", 800, 760, 2),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 380, 380, 96, 35, 110),
+        make_nfz("NFZ-2", 620, 380, 96, 85, 160),
+        make_nfz("NFZ-3", 500, 620, 96, 130, 205),
+    ]
+    orders = []
+    oid = 1
+    # 30 high-reward CRITICAL traps inside active NFZs
+    for _ in range(30):
+        z = rng.choice(nfzs)
+        x, y = sample_point_in_ring(rng, z["x"], z["y"], 5.0, z["radius"] - 35.0)
+        h = min(hubs, key=lambda hh: dist(hh["x"], hh["y"], x, y))
+        t = rng.randint(z["start_tick"], z["end_tick"] - 22)
+        orders.append(
+            make_order(
+                f"O{oid:03d}", x, y, h["id"], round(rng.uniform(2.0, 7.5), 1), "CRITICAL",
+                t, t + 20, min(z["end_tick"] - 2, t + 36),
+                round(rng.uniform(260, 320), 1), False, 0.0,
+            )
+        )
+        oid += 1
+    while len(orders) < 205:
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 420)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.10, 0.30, 0.60])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.50)
+        rew = rng.uniform(220, 320)
+        t = rng.randint(0, 200)
+        orders.append(
+            make_order(
+                f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                rew, p["perishable"], p["decay_rate"],
+            )
+        )
+        oid += 1
+    storms = [
+        make_storm("S1", 500, 500, 2.0, -1.8, 78, [
+            {"warn_tick": 80, "start_tick": 90, "end_tick": 135, "surge_radius": 114}
+        ])
+    ]
+    wind = make_wind([(0, 11, -6), (70, -12, 8), (140, 11, 9)])
+    return base_scenario(
+        "bm_49_hyperinflation_T_150k", "Hyperinflation T~150k", "urban_night", 4049, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="3.5x inflated reward denominator (T > 150k) with CRITICAL baits inside overlapping NFZs.",
+    )
+
+
+def build_bm50() -> dict[str, Any]:
+    rng = random.Random(4050)
+    hubs = [
+        make_hub("H1", "Deflate NW", 220, 260, 3),
+        make_hub("H2", "Deflate NE", 780, 260, 2),
+        make_hub("H3", "Deflate S", 500, 780, 3),
+    ]
+    orders = []
+    for i in range(150):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 420)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.70, 0.25, 0.05])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.35)
+        rew = rng.uniform(45, 75)
+        t = rng.randint(0, 200)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                rew, p["perishable"], p["decay_rate"],
+            )
+        )
+    storms = [
+        make_storm("S1", 500, 480, 2.0, -1.7, 76, [
+            {"warn_tick": 75, "start_tick": 85, "end_tick": 130, "surge_radius": 110}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 440, 78, 115, 175)]
+    wind = make_wind([(0, 10, -5), (75, -12, 7), (150, 11, 8)])
+    return base_scenario(
+        "bm_50_deflation_T_12k", "Deflation T~12k", "valley", 4050, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="Deflated reward pool (T ~ 13k) exposing hardcoded P['total']=45000 vs mu=0.18 refusal.",
+    )
+
+
+# V2 Family 5 — Adversarial Recon & Ultimate Compound Bosses (bm_51..bm_54, realistic)
+
+
+def build_bm51() -> dict[str, Any]:
+    rng = random.Random(4051)
+    hubs = [
+        make_hub("H1", "Mine NW", 180, 240, 2),
+        make_hub("H2", "Mine NE", 820, 240, 2),
+        make_hub("H3", "Mine SW", 180, 760, 2),
+        make_hub("H4", "Mine SE", 820, 760, 2),
+    ]
+    orders = []
+    for i in range(105):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 400)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.55, 0.30, 0.15])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.45)
+        t = rng.randint(0, 200)
+        orders.append(
+            make_order(
+                f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"], p["perishable"], p["decay_rate"],
+            )
+        )
+    recon_zones = [
+        make_recon_zone("R1", 500, 170, 80, 10, 45),
+        make_recon_zone("R2", 860, 500, 85, 25, 110),
+        make_recon_zone("R3", 140, 500, 85, 40, 140),
+        make_recon_zone("R4", 500, 860, 85, 110, 150),
+        make_recon_zone("R5", 500, 500, 80, 20, 200),
+    ]
+    hidden_orders = []
+    hidx = 1
+    for _ in range(12):
+        x, y = sample_point_in_ring(rng, 500, 170, 10, 55)
+        hidden_orders.append(make_hidden_order(
+            f"HO{hidx:03d}", "R1", x, y, "H1", round(rng.uniform(1.6, 5.5), 1),
+            "CRITICAL", 24, 48, round(rng.uniform(190, 240), 1), False, 0.0,
+        ))
+        hidx += 1
+    for _ in range(14):
+        x, y = sample_point_in_ring(rng, 860, 500, 10, 55)
+        hidden_orders.append(make_hidden_order(
+            f"HO{hidx:03d}", "R2", x, y, "H2", round(rng.uniform(1.6, 5.2), 1),
+            "CRITICAL", 20, 44, round(rng.uniform(185, 235), 1), True, 0.040,
+        ))
+        hidx += 1
+    for _ in range(14):
+        x, y = sample_point_in_ring(rng, 140, 500, 10, 55)
+        hidden_orders.append(make_hidden_order(
+            f"HO{hidx:03d}", "R3", x, y, "H3", round(rng.uniform(9.0, 14.0), 1),
+            "CRITICAL", 28, 56, round(rng.uniform(185, 230), 1), False, 0.0,
+        ))
+        hidx += 1
+    for _ in range(13):
+        x, y = sample_point_in_ring(rng, 500, 860, 10, 55)
+        hidden_orders.append(make_hidden_order(
+            f"HO{hidx:03d}", "R4", x, y, "H4", round(rng.uniform(1.6, 5.8), 1),
+            "CRITICAL", 25, 50, round(rng.uniform(190, 240), 1), False, 0.0,
+        ))
+        hidx += 1
+    for _ in range(2):
+        x, y = sample_point_in_ring(rng, 500, 500, 10, 50)
+        hidden_orders.append(make_hidden_order(
+            f"HO{hidx:03d}", "R5", x, y, "H1", round(rng.uniform(2.5, 4.5), 1),
+            "STANDARD", 32, 60, round(rng.uniform(50, 65), 1), False, 0.0,
+        ))
+        hidx += 1
+    blackouts = [make_blackout("BO-1", "H2", 30, 75)]
+    nfzs = [
+        make_nfz("NFZ-1", 500, 170, 92, 15, 75),
+        make_nfz("NFZ-2", 500, 860, 90, 105, 165),
+        make_nfz("NFZ-3", 500, 500, 85, 60, 130),
+    ]
+    storms = [
+        make_storm("S1", 500, 500, 2.0, -1.8, 78, [
+            {"warn_tick": 95, "start_tick": 105, "end_tick": 150, "surge_radius": 116}
+        ])
+    ]
+    wind = make_wind([(0, 11, -6), (70, -13, 8), (140, 12, 9)])
+    return base_scenario(
+        "bm_51_recon_minefield", "Recon Minefield", "mountain_frontier", 4051, 1000, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        hub_blackouts=blackouts, recon_zones=recon_zones, hidden_orders=hidden_orders,
+        description="5 NFZ-masked recon zones holding 55 hidden orders (>55% of map value), including Heavy-only R3.",
+    )
+
+
+def build_bm52() -> dict[str, Any]:
+    rng = random.Random(4052)
+    hubs = [
+        make_hub("H1", "Wave NW", 190, 230, 2),
+        make_hub("H2", "Wave NE", 810, 230, 2),
+        make_hub("H3", "Wave SW", 190, 770, 2),
+        make_hub("H4", "Wave SE", 810, 770, 2),
+    ]
+    orders = []
+    oid = 1
+    for t0, t1 in [(15, 22), (75, 82), (135, 142), (190, 197)]:
+        for k in range(45):
+            h = rng.choice(hubs)
+            t = rng.randint(t0, t1)
+            if k < 14:  # poisoned bait CRITICAL
+                x, y = sample_order_pos(rng, h, 680, 880)
+                slack = rng.randint(16, 20)
+                orders.append(make_order(
+                    f"O{oid:03d}", x, y, h["id"], round(rng.uniform(10.0, 13.0), 1), "CRITICAL",
+                    t, t + slack, t + slack + 22, round(rng.uniform(175, 220), 1), True, 0.060,
+                ))
+            else:
+                cx, cy = sample_order_pos(rng, h, 140, 290)
+                x, y = sample_point_in_ring(rng, cx, cy, 0, 28)
+                pri = rng.choices(["URGENT", "CRITICAL"], [0.55, 0.45])[0]
+                slack = rng.randint(16, 22)
+                rew = rng.uniform(125, 165) if pri == "URGENT" else rng.uniform(160, 200)
+                orders.append(make_order(
+                    f"O{oid:03d}", x, y, h["id"], round(rng.uniform(1.5, 4.0), 1), pri,
+                    t, t + slack, t + slack + 14, rew, False, 0.0,
+                ))
+            oid += 1
+    while len(orders) < 205:
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 380)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.45, 0.35, 0.20])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.50)
+        t = rng.choice([rng.randint(0, 12), rng.randint(35, 65), rng.randint(95, 125), rng.randint(155, 180)])
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+        oid += 1
+    storms = [
+        make_storm("S1", 450, 450, 2.3, -2.0, 78, [
+            {"warn_tick": 5, "start_tick": 15, "end_tick": 55, "surge_radius": 116},
+            {"warn_tick": 125, "start_tick": 135, "end_tick": 175, "surge_radius": 118},
+        ]),
+        make_storm("S2", 590, 580, -2.2, 1.9, 76, [
+            {"warn_tick": 65, "start_tick": 75, "end_tick": 115, "surge_radius": 116},
+            {"warn_tick": 175, "start_tick": 185, "end_tick": 220, "surge_radius": 116},
+        ]),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 460, 460, 86, 50, 125),
+        make_nfz("NFZ-2", 540, 540, 86, 120, 195),
+    ]
+    wind = make_wind([(0, 14, -7), (60, -15, 9), (120, 15, 11), (180, -14, -9)])
+    return base_scenario(
+        "bm_52_siren_swarm_and_waves", "Siren Swarm & Waves", "coastal_gale", 4052, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="4 synchronized 45-order waves laced with poisoned long-haul CRITICAL baits during surges.",
+    )
+
+
+def build_bm53() -> dict[str, Any]:
+    rng = random.Random(4053)
+    hubs = [
+        make_hub("H1", "Knapsack W", 170, 500, 2),
+        make_hub("H2", "Knapsack N", 500, 170, 1),
+        make_hub("H3", "Knapsack E", 830, 500, 2),
+    ]
+    towns = [(100, 100), (900, 100), (100, 900), (900, 900), (500, 910)]
+    orders = []
+    oid = 1
+    while len(orders) < 205:
+        cx, cy = rng.choice(towns)
+        h = min(hubs, key=lambda hh: dist(hh["x"], hh["y"], cx, cy))
+        burst = rng.randint(8, 10)
+        t_base = rng.randint(0, 190)
+        for _ in range(burst):
+            if len(orders) >= 205:
+                break
+            x, y = sample_point_in_ring(rng, cx, cy, 0, 25)
+            wt = round(rng.uniform(1.0, 2.4), 1)
+            pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.25, 0.35, 0.40])[0]
+            p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.50, slack_bonus=8.0)
+            t = min(200, t_base + rng.randint(0, 2))
+            orders.append(make_order(
+                f"O{oid:03d}", x, y, h["id"], wt, pri,
+                t, t + p["slack"], t + p["slack"] + p["grace"],
+                p["base_reward"] * 1.15, p["perishable"], p["decay_rate"],
+            ))
+            oid += 1
+    storms = [
+        make_storm("S1", 420, 440, 2.0, -1.8, 78, [
+            {"warn_tick": 65, "start_tick": 75, "end_tick": 120, "surge_radius": 114}
+        ]),
+        make_storm("S2", 580, 580, -1.9, 2.0, 74, [
+            {"warn_tick": 140, "start_tick": 150, "end_tick": 195, "surge_radius": 112}
+        ]),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 360, 500, 80, 55, 125),
+        make_nfz("NFZ-2", 640, 500, 80, 135, 205),
+    ]
+    wind = make_wind([(0, 11, -6), (70, -12, 8), (140, 12, 9)])
+    return base_scenario(
+        "bm_53_deep_cluster_knapsack", "Deep Cluster Knapsack", "valley", 4053, 900, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="8-10 order synchronized bursts of 1.0-2.4kg parcels in 5 remote towns (rewards depth > 3).",
+    )
+
+
+def build_bm54() -> dict[str, Any]:
+    rng = random.Random(4054)
+    hubs = [
+        make_hub("H1", "Omega NW", 140, 200, 1),
+        make_hub("H2", "Omega NE", 860, 200, 1),
+        make_hub("H3", "Omega SW", 180, 800, 2),
+        make_hub("H4", "Omega SE", 840, 790, 1),
+    ]
+    orders = []
+    for i in range(185):
+        h = rng.choice(hubs)
+        if rng.random() < 0.40:
+            x, y = sample_order_pos(rng, h, 550, 800)
+            slack_b = 18.0
+        else:
+            x, y = sample_order_pos(rng, h, 150, 380)
+            slack_b = 0.0
+        d = dist(h["x"], h["y"], x, y)
+        u = rng.random()
+        if u < 0.30:
+            wt = rng.uniform(7.6, 15.2)
+        elif u < 0.65:
+            wt = rng.uniform(4.1, 7.4)
+        else:
+            wt = rng.uniform(1.2, 4.0)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.25, 0.35, 0.40])[0]
+        p = standard_order_params(
+            rng, pri, d, perish_prob=0.80, decay_range=(0.030, 0.050),
+            allow_std_perish=True, slack_bonus=slack_b,
+        )
+        t = rng.randint(0, 198)
+        orders.append(make_order(
+            f"O{i+1:03d}", x, y, h["id"], round(wt, 1), pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+    recon_zones = [
+        make_recon_zone("R1", 500, 160, 85, 20, 100),
+        make_recon_zone("R2", 500, 840, 85, 95, 180),
+    ]
+    hidden_orders = []
+    for i in range(10):
+        x, y = sample_point_in_ring(rng, 500, 160, 10, 55)
+        hidden_orders.append(make_hidden_order(
+            f"HO{i+1:03d}", "R1", x, y, "H2", round(rng.uniform(1.5, 5.8), 1),
+            "CRITICAL", 24, 50, round(rng.uniform(180, 230), 1), False, 0.0,
+        ))
+    for i in range(10):
+        x, y = sample_point_in_ring(rng, 500, 840, 10, 55)
+        hidden_orders.append(make_hidden_order(
+            f"HO{i+11:03d}", "R2", x, y, "H1", round(rng.uniform(1.5, 5.8), 1),
+            "CRITICAL", 24, 50, round(rng.uniform(180, 230), 1), True, 0.035,
+        ))
+    storms = [
+        make_storm("S1", 380, 380, 2.4, -2.0, 70, [
+            {"warn_tick": 12, "start_tick": 22, "end_tick": 38, "surge_radius": 84},
+            {"warn_tick": 55, "start_tick": 65, "end_tick": 110, "surge_radius": 135},
+        ]),
+        make_storm("S2", 620, 620, -2.3, 2.1, 70, [
+            {"warn_tick": 16, "start_tick": 26, "end_tick": 42, "surge_radius": 84},
+            {"warn_tick": 100, "start_tick": 110, "end_tick": 155, "surge_radius": 138},
+        ]),
+        make_storm("S3", 500, 500, 1.8, -2.2, 70, [
+            {"warn_tick": 18, "start_tick": 28, "end_tick": 44, "surge_radius": 82},
+            {"warn_tick": 155, "start_tick": 165, "end_tick": 210, "surge_radius": 132},
+        ]),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 500, 160, 88, 25, 85),
+        make_nfz("NFZ-2", 460, 460, 84, 70, 130),
+        make_nfz("NFZ-3", 540, 520, 84, 115, 175),
+        make_nfz("NFZ-4", 500, 680, 84, 160, 215),
+    ]
+    blackouts = [
+        make_blackout("BO-1", "H1", 45, 90),
+        make_blackout("BO-2", "H3", 100, 145),
+        make_blackout("BO-3", "H2", 155, 200),
+    ]
+    wind_entries = [
+        (t, (1.0 if idx % 2 == 0 else -1.0) * rng.uniform(21, 24),
+            (-1.0 if (idx // 2) % 2 == 0 else 1.0) * rng.uniform(14, 21))
+        for idx, t in enumerate(range(0, 226, 25))
+    ]
+    return base_scenario(
+        "bm_54_apocalypse_omega", "Apocalypse Omega", "archipelago", 4054, 850, 14,
+        hubs, orders, make_wind(wind_entries), storms=storms, no_fly_zones=nfzs,
+        hub_blackouts=blackouts, recon_zones=recon_zones, hidden_orders=hidden_orders,
+        description="Final boss: 5 pads, 3 decoy-then-giant storms, 4 NFZs, 3 blackouts, 2 recon, +/-24 gusts.",
+    )
+
+
+# V2 Family 6 — Extreme Adversarial Edge-Case Torture Suite (bm_55..bm_60, edge_case)
+
+
+def build_bm55() -> dict[str, Any]:
+    rng = random.Random(4055)
+    hubs = [
+        make_hub("H1", "Hover NW", 180, 240, 2),
+        make_hub("H2", "Hover NE", 820, 240, 2),
+        make_hub("H3", "Hover S", 500, 800, 2),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 360, 460, 120, 224, 239),
+        make_nfz("NFZ-2", 640, 460, 120, 224, 239),
+        make_nfz("NFZ-3", 500, 560, 120, 224, 239),
+    ]
+    storms = [
+        make_storm("S1", 380, 480, 1.5, -1.2, 80, [
+            {"warn_tick": 208, "start_tick": 218, "end_tick": 239, "surge_radius": 130}
+        ]),
+        make_storm("S2", 620, 500, -1.5, 1.2, 80, [
+            {"warn_tick": 208, "start_tick": 218, "end_tick": 239, "surge_radius": 130}
+        ]),
+    ]
+    orders = []
+    oid = 1
+    for _ in range(120):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 400)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.40, 0.35, 0.25])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.45)
+        t = rng.randint(0, 195)
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+        oid += 1
+    for _ in range(45):
+        z = rng.choice(nfzs)
+        x, y = sample_point_in_ring(rng, z["x"], z["y"], 10, z["radius"] - 25)
+        h = min(hubs, key=lambda hh: dist(hh["x"], hh["y"], x, y))
+        t = rng.randint(205, 222)
+        dl = rng.randint(230, 239)
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], round(rng.uniform(1.5, 6.5), 1), "CRITICAL",
+            t, dl, 239, round(rng.uniform(180, 240), 1), False, 0.0,
+        ))
+        oid += 1
+    wind = make_wind([(0, 10, -5), (90, -11, 7), (185, 9, 8)])
+    return base_scenario(
+        "bm_55_edge_endgame_nfz_hover_trap", "EDGE: Endgame NFZ Hover Trap", "urban_night", 4055, 950, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="3 huge r=120 NFZs slam shut at tick 224 over 45 late CRITICAL drops during final hover.",
+    )
+
+
+def build_bm56() -> dict[str, Any]:
+    rng = random.Random(4056)
+    hubs = [
+        make_hub("H1", "Lock NW", 220, 280, 3),
+        make_hub("H2", "Lock NE", 780, 280, 3),
+        make_hub("H3", "Lock S", 500, 780, 2),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 220, 280, 100, 40, 105),
+        make_nfz("NFZ-2", 780, 280, 100, 70, 135),
+        make_nfz("NFZ-3", 500, 780, 100, 90, 155),
+    ]
+    orders = []
+    oid = 1
+    # 30 free dock-radius deliveries (15-24u from hub)
+    for _ in range(30):
+        h = rng.choice(hubs)
+        x, y = sample_point_in_ring(rng, h["x"], h["y"], 15.0, 24.0)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, 20.0, perish_prob=0.40)
+        t = rng.randint(35, 190)
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+        oid += 1
+    # 25 orders at r-14..r-4 inside hub-NFZ rims
+    for _ in range(25):
+        z, h = rng.choice(list(zip(nfzs, hubs)))
+        x, y = sample_point_in_ring(rng, z["x"], z["y"], z["radius"] - 14.0, z["radius"] - 4.0)
+        pri = rng.choices(["URGENT", "CRITICAL"], [0.45, 0.55])[0]
+        p = standard_order_params(rng, pri, z["radius"], perish_prob=0.45)
+        t = rng.randint(z["start_tick"], z["end_tick"] - 10)
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+        oid += 1
+    while len(orders) < 165:
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 150, 430)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.50)
+        t = rng.randint(0, 200)
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+        oid += 1
+    storms = [
+        make_storm("S1", 500, 500, 2.0, -1.8, 80, [
+            {"warn_tick": 80, "start_tick": 90, "end_tick": 130, "surge_radius": 115}
+        ])
+    ]
+    wind = make_wind([(0, 11, -6), (75, -12, 8), (150, 10, 9)])
+    return base_scenario(
+        "bm_56_edge_all_hubs_nfz_lockdown", "EDGE: All-Hubs NFZ Lockdown", "urban_night", 4056, 1000, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="ALL 3 hubs engulfed by NFZs simultaneously (ticks 90-105), plus dock-radius freebies.",
+    )
+
+
+def build_bm57() -> dict[str, Any]:
+    rng = random.Random(4057)
+    hubs = [
+        make_hub("H1", "Zero NW", 200, 260, 2),
+        make_hub("H2", "Zero NE", 800, 260, 2),
+        make_hub("H3", "Zero S", 500, 780, 2),
+    ]
+    orders = []
+    for i in range(175):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 420)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.58)
+        t = rng.randint(0, 200)
+        orders.append(make_order(
+            f"O{i+1:03d}", x, y, h["id"], p["weight"], pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+    storms = [
+        make_storm("S1", 440, 440, 2.5, -2.0, 76, [
+            {"warn_tick": 30, "start_tick": 30, "end_tick": 75, "surge_radius": 130},
+            {"warn_tick": 120, "start_tick": 120, "end_tick": 165, "surge_radius": 132},
+        ]),
+        make_storm("S2", 600, 600, -2.4, 2.1, 76, [
+            {"warn_tick": 75, "start_tick": 75, "end_tick": 120, "surge_radius": 128},
+            {"warn_tick": 170, "start_tick": 170, "end_tick": 215, "surge_radius": 130},
+        ]),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 480, 480, 95, 60, 120, warn_tick=60),
+        make_nfz("NFZ-2", 540, 520, 95, 135, 195, warn_tick=135),
+    ]
+    blackouts = [
+        make_blackout("BO-1", "H1", 80, 125, warn_tick=80),
+        make_blackout("BO-2", "H2", 145, 190, warn_tick=145),
+    ]
+    wind_entries = [
+        (t, (1.0 if (t // 5) % 2 == 0 else -1.0) * rng.uniform(18, 26),
+            (-1.0 if (t // 10) % 2 == 0 else 1.0) * rng.uniform(16, 26))
+        for t in range(0, 236, 5)
+    ]
+    return base_scenario(
+        "bm_57_edge_zero_warn_chaos", "EDGE: Zero-Warn Chaos", "coastal_gale", 4057, 950, 14,
+        hubs, orders, make_wind(wind_entries), storms=storms, no_fly_zones=nfzs, hub_blackouts=blackouts,
+        description="Zero-tick warnings on every surge/NFZ/blackout plus +/-26 wind reversals every 5 ticks.",
+    )
+
+
+def build_bm58() -> dict[str, Any]:
+    rng = random.Random(4058)
+    hubs = [
+        make_hub("H1", "Prec NW", 160, 240, 2),
+        make_hub("H2", "Prec NE", 840, 240, 2),
+        make_hub("H3", "Prec S", 500, 820, 2),
+    ]
+    exact_wts = [1.3, 1.4, 2.0, 2.5, 3.7, 3.8, 4.0, 5.3, 5.4, 7.5, 8.0, 16.0]
+    orders = []
+    for i in range(165):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 420, 620)
+        wt = rng.choice(exact_wts)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.45, slack_bonus=10.0)
+        t = rng.randint(0, 192)
+        orders.append(make_order(
+            f"O{i+1:03d}", x, y, h["id"], wt, pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+    storms = [
+        make_storm("S1", 500, 490, 2.0, -1.8, 80, [
+            {"warn_tick": 70, "start_tick": 80, "end_tick": 125, "surge_radius": 116}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 460, 82, 110, 170)]
+    wind = make_wind([(0, 11, -7), (70, -12, 8), (145, 11, 8)])
+    return base_scenario(
+        "bm_58_edge_float_precision_and_zero_bat", "EDGE: Float Precision & Zero Battery", "mountain_frontier", 4058, 900, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="Exact payload-boundary weights (up to 16.0kg) and edge-of-range 420-620u distances.",
+    )
+
+
+def build_bm59() -> dict[str, Any]:
+    rng = random.Random(4059)
+    hubs = [
+        make_hub("H1", "Drought NW", 220, 260, 2),
+        make_hub("H2", "Drought NE", 780, 260, 2),
+        make_hub("H3", "Drought S", 500, 780, 2),
+    ]
+    orders = []
+    oid = 1
+    # ZERO orders ticks 0..35! 90 zero-grace (deadline == expire) razor-short orders ticks 36..195
+    for _ in range(90):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 380)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        t = rng.randint(36, 195)
+        dl = min(239, t + rng.randint(8, 14))
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], round(rng.uniform(1.2, 8.5), 1), pri,
+            t, dl, dl, round(rng.uniform(110, 185), 1), False, 0.0,
+        ))
+        oid += 1
+    for _ in range(40):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 420)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.40, 0.35, 0.25])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.40)
+        t = rng.randint(40, 200)
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+        oid += 1
+    for _ in range(40):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 150, 430)
+        t = rng.randint(218, 233)
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], round(rng.uniform(1.2, 7.5), 1), "CRITICAL",
+            t, 239, 239, round(rng.uniform(150, 210), 1), False, 0.0,
+        ))
+        oid += 1
+    storms = [
+        make_storm("S1", 500, 480, 2.1, -1.7, 78, [
+            {"warn_tick": 80, "start_tick": 90, "end_tick": 135, "surge_radius": 114}
+        ])
+    ]
+    nfzs = [make_nfz("NFZ-1", 500, 460, 80, 115, 175)]
+    wind = make_wind([(0, 10, -5), (80, -12, 7), (160, 11, 8)])
+    return base_scenario(
+        "bm_59_edge_simultaneous_expiries_and_lulls", "EDGE: Simultaneous Expiries & Lulls", "valley", 4059, 900, 14,
+        hubs, orders, wind, storms=storms, no_fly_zones=nfzs,
+        description="36-tick opening drought, 90 zero-grace 8-14 tick orders, and 40 tick-239 endgame bursts.",
+    )
+
+
+def build_bm60() -> dict[str, Any]:
+    rng = random.Random(4060)
+    hubs = [
+        make_hub("H1", "Nuke NW", 170, 190, 2),
+        make_hub("H2", "Nuke NE", 830, 190, 2),
+        make_hub("H3", "Nuke SW", 170, 810, 2),
+        make_hub("H4", "Nuke SE", 830, 810, 2),
+        make_hub("H5", "Nuke Core", 500, 500, 1),
+    ]
+    orders = []
+    oid = 1
+    # 120 visible orders spawning ticks 0..10 with long expiry so 100+ are concurrently AVAILABLE!
+    for _ in range(120):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 450)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.50)
+        t = rng.randint(0, 10)
+        ex = rng.randint(115, 160)
+        dl = min(ex - 20, t + max(35, p["slack"]))
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+            t, dl, ex, p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+        oid += 1
+    for _ in range(65):
+        h = rng.choice(hubs)
+        x, y = sample_order_pos(rng, h, 140, 450)
+        pri = rng.choices(["STANDARD", "URGENT", "CRITICAL"], [0.35, 0.35, 0.30])[0]
+        p = standard_order_params(rng, pri, dist(h["x"], h["y"], x, y), perish_prob=0.55)
+        t = rng.randint(60, 195)
+        orders.append(make_order(
+            f"O{oid:03d}", x, y, h["id"], p["weight"], pri,
+            t, t + p["slack"], t + p["slack"] + p["grace"],
+            p["base_reward"], p["perishable"], p["decay_rate"],
+        ))
+        oid += 1
+    recon_zones = [
+        make_recon_zone("R1", 500, 130, 85, 15, 160),
+        make_recon_zone("R2", 130, 500, 85, 25, 170),
+        make_recon_zone("R3", 870, 500, 85, 35, 180),
+        make_recon_zone("R4", 500, 870, 85, 45, 190),
+    ]
+    hidden_orders = []
+    hidx = 1
+    for rz, hid in [(recon_zones[0], "H2"), (recon_zones[1], "H1"), (recon_zones[2], "H4"), (recon_zones[3], "H3")]:
+        for _ in range(5):
+            x, y = sample_point_in_ring(rng, rz["x"], rz["y"], 10, 55)
+            hidden_orders.append(make_hidden_order(
+                f"HO{hidx:03d}", rz["id"], x, y, hid, round(rng.uniform(1.5, 5.8), 1),
+                "CRITICAL", 30, 58, round(rng.uniform(175, 225), 1), True, 0.025,
+            ))
+            hidx += 1
+    storms = [
+        make_storm("S1", 320, 320, 2.3, -1.9, 76, [
+            {"warn_tick": 20, "start_tick": 30, "end_tick": 70, "surge_radius": 114},
+            {"warn_tick": 115, "start_tick": 125, "end_tick": 165, "surge_radius": 116},
+        ]),
+        make_storm("S2", 680, 320, -2.2, 2.1, 74, [
+            {"warn_tick": 45, "start_tick": 55, "end_tick": 95, "surge_radius": 114},
+            {"warn_tick": 140, "start_tick": 150, "end_tick": 190, "surge_radius": 116},
+        ]),
+        make_storm("S3", 320, 680, 2.1, -2.0, 74, [
+            {"warn_tick": 70, "start_tick": 80, "end_tick": 120, "surge_radius": 112},
+            {"warn_tick": 160, "start_tick": 170, "end_tick": 210, "surge_radius": 114},
+        ]),
+        make_storm("S4", 680, 680, -2.0, -1.9, 74, [
+            {"warn_tick": 90, "start_tick": 100, "end_tick": 140, "surge_radius": 112},
+            {"warn_tick": 180, "start_tick": 190, "end_tick": 225, "surge_radius": 114},
+        ]),
+    ]
+    nfzs = [
+        make_nfz("NFZ-1", 360, 360, 86, 15, 95),
+        make_nfz("NFZ-2", 640, 360, 86, 45, 125),
+        make_nfz("NFZ-3", 640, 640, 86, 75, 155),
+        make_nfz("NFZ-4", 360, 640, 86, 105, 185),
+        make_nfz("NFZ-5", 500, 340, 86, 135, 215),
+        make_nfz("NFZ-6", 500, 660, 86, 165, 235),
+    ]
+    blackouts = [
+        make_blackout("BO-1", "H5", 35, 80),
+        make_blackout("BO-2", "H1", 85, 130),
+        make_blackout("BO-3", "H2", 135, 180),
+        make_blackout("BO-4", "H4", 180, 220),
+    ]
+    wind_entries = [
+        (t, (1.0 if (t // 20) % 2 == 0 else -1.0) * rng.uniform(12, 18),
+            (-1.0 if (t // 40) % 2 == 0 else 1.0) * rng.uniform(10, 16))
+        for t in range(0, 221, 20)
+    ]
+    return base_scenario(
+        "bm_60_edge_thermonuclear_cpu_wall", "EDGE: Thermonuclear CPU Wall", "urban_night", 4060, 1500, 14,
+        hubs, orders, make_wind(wind_entries), storms=storms, no_fly_zones=nfzs,
+        hub_blackouts=blackouts, recon_zones=recon_zones, hidden_orders=hidden_orders,
+        description="14 drones, 5 hubs, 4 surging storms, 6 NFZs, 4 blackouts, 4 recon zones, 120 concurrent opening orders.",
+    )
+
+
+SCENARIO_BUILDERS: list[tuple[str, str, str, Any]] = [
+    ("v1", "weather_hazard", "realistic", build_bm01),
+    ("v1", "weather_hazard", "realistic", build_bm02),
+    ("v1", "weather_hazard", "realistic", build_bm03),
+    ("v1", "weather_hazard", "realistic", build_bm04),
+    ("v1", "weather_hazard", "realistic", build_bm05),
+    ("v1", "infra_blackout", "realistic", build_bm06),
+    ("v1", "infra_blackout", "realistic", build_bm07),
+    ("v1", "infra_blackout", "realistic", build_bm08),
+    ("v1", "infra_blackout", "realistic", build_bm09),
+    ("v1", "infra_blackout", "realistic", build_bm10),
+    ("v1", "frontier_relay", "realistic", build_bm11),
+    ("v1", "frontier_relay", "realistic", build_bm12),
+    ("v1", "frontier_relay", "realistic", build_bm13),
+    ("v1", "frontier_relay", "realistic", build_bm14),
+    ("v1", "frontier_relay", "realistic", build_bm15),
+    ("v1", "fleet_weight", "realistic", build_bm16),
+    ("v1", "fleet_weight", "realistic", build_bm17),
+    ("v1", "fleet_weight", "realistic", build_bm18),
+    ("v1", "fleet_weight", "realistic", build_bm19),
+    ("v1", "fleet_weight", "realistic", build_bm20),
+    ("v1", "cold_bait_waves", "realistic", build_bm21),
+    ("v1", "cold_bait_waves", "realistic", build_bm22),
+    ("v1", "cold_bait_waves", "realistic", build_bm23),
+    ("v1", "cold_bait_waves", "realistic", build_bm24),
+    ("v1", "recon_compound", "realistic", build_bm25),
+    ("v1", "recon_compound", "realistic", build_bm26),
+    ("v1", "edge_case", "edge_case", build_bm27),
+    ("v1", "edge_case", "edge_case", build_bm28),
+    ("v1", "edge_case", "edge_case", build_bm29),
+    ("v1", "edge_case", "edge_case", build_bm30),
+    ("v2", "v2_labyrinth", "realistic", build_bm31),
+    ("v2", "v2_labyrinth", "realistic", build_bm32),
+    ("v2", "v2_labyrinth", "realistic", build_bm33),
+    ("v2", "v2_labyrinth", "realistic", build_bm34),
+    ("v2", "v2_labyrinth", "realistic", build_bm35),
+    ("v2", "v2_relay_refuel", "realistic", build_bm36),
+    ("v2", "v2_relay_refuel", "realistic", build_bm37),
+    ("v2", "v2_relay_refuel", "realistic", build_bm38),
+    ("v2", "v2_relay_refuel", "realistic", build_bm39),
+    ("v2", "v2_relay_refuel", "realistic", build_bm40),
+    ("v2", "v2_infra_apocalypse", "realistic", build_bm41),
+    ("v2", "v2_infra_apocalypse", "realistic", build_bm42),
+    ("v2", "v2_infra_apocalypse", "realistic", build_bm43),
+    ("v2", "v2_infra_apocalypse", "realistic", build_bm44),
+    ("v2", "v2_infra_apocalypse", "realistic", build_bm45),
+    ("v2", "v2_economic_distortion", "realistic", build_bm46),
+    ("v2", "v2_economic_distortion", "realistic", build_bm47),
+    ("v2", "v2_economic_distortion", "realistic", build_bm48),
+    ("v2", "v2_economic_distortion", "realistic", build_bm49),
+    ("v2", "v2_economic_distortion", "realistic", build_bm50),
+    ("v2", "v2_recon_boss", "realistic", build_bm51),
+    ("v2", "v2_recon_boss", "realistic", build_bm52),
+    ("v2", "v2_recon_boss", "realistic", build_bm53),
+    ("v2", "v2_recon_boss", "realistic", build_bm54),
+    ("v2", "v2_edge_torture", "edge_case", build_bm55),
+    ("v2", "v2_edge_torture", "edge_case", build_bm56),
+    ("v2", "v2_edge_torture", "edge_case", build_bm57),
+    ("v2", "v2_edge_torture", "edge_case", build_bm58),
+    ("v2", "v2_edge_torture", "edge_case", build_bm59),
+    ("v2", "v2_edge_torture", "edge_case", build_bm60),
 ]
 
 
@@ -2206,13 +3856,14 @@ def main() -> None:
         old.unlink()
 
     manifest = []
-    for idx, (family, tier, builder) in enumerate(SCENARIO_BUILDERS, start=1):
+    for idx, (pack, family, tier, builder) in enumerate(SCENARIO_BUILDERS, start=1):
         sc = builder()
         stats = validate_scenario(sc, tier)
         filename = f"{sc['id']}.json"
         (OUT_DIR / filename).write_text(json.dumps(sc, indent=2) + "\n", encoding="utf-8")
         entry = {
             "index": idx,
+            "pack": pack,
             "id": sc["id"],
             "file": filename,
             "name": sc["name"],
@@ -2225,7 +3876,7 @@ def main() -> None:
         manifest.append(entry)
         tag = "REAL" if tier == "realistic" else "EDGE"
         print(
-            f"[{idx:02d}] {tag} {sc['id']:36} ord={stats['total_orders']:3d} "
+            f"[{idx:02d}] {pack.upper()} {tag} {sc['id']:38} ord={stats['total_orders']:3d} "
             f"(h={stats['hidden_orders']:2d}) T={stats['total_possible_weighted']:8.0f} "
             f"hvy={stats['pct_heavy']:4.1f}% per={stats['pct_perishable']:4.1f}% "
             f"dmed={stats['median_dist']:5.0f} dmax={stats['max_dist']:5.0f} "

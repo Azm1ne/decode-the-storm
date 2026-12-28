@@ -2,7 +2,7 @@
 """Parallel benchmark runner for Decode the Storm adversarial & edge-case suite.
 
 Usage:
-  python3 benchmark.py [bot.py] [--suite all|realistic|edge|public] [--filter SUBSTR] [--workers N] [--json OUT]
+  python3 benchmark.py [bot.py] [--suite all|realistic|edge|public] [--pack all|v1|v2] [--filter SUBSTR] [--workers N] [--json OUT]
 """
 
 from __future__ import annotations
@@ -31,13 +31,14 @@ MAX_CPU_S = 30.0
 MAX_TICK_WALL_MS = 2000.0
 
 
-def _load_jobs(suite: str, filt: str | None) -> list[dict[str, Any]]:
+def _load_jobs(suite: str, pack: str, filt: str | None) -> list[dict[str, Any]]:
     jobs: list[dict[str, Any]] = []
     if suite in ("public",):
         for p in run._list_all_scenarios():
             sc = json.loads(p.read_text(encoding="utf-8-sig"))
             jobs.append({
                 "id": sc["id"],
+                "pack": "public",
                 "family": "public",
                 "tier": "public",
                 "path": str(p),
@@ -50,12 +51,16 @@ def _load_jobs(suite: str, filt: str | None) -> list[dict[str, Any]]:
             )
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         for entry in manifest["scenarios"]:
+            entry_pack = entry.get("pack", "v1")
+            if pack != "all" and entry_pack != pack:
+                continue
             if suite == "realistic" and entry["tier"] != "realistic":
                 continue
             if suite == "edge" and entry["tier"] != "edge_case":
                 continue
             jobs.append({
                 "id": entry["id"],
+                "pack": entry_pack,
                 "family": entry["family"],
                 "tier": entry["tier"],
                 "path": str(BENCH_DIR / entry["file"]),
@@ -72,6 +77,7 @@ def _play_one(args: tuple[str, dict[str, Any]]) -> dict[str, Any]:
     scenario = json.loads(Path(job["path"]).read_text(encoding="utf-8-sig"))
     base = {
         "id": job["id"],
+        "pack": job["pack"],
         "family": job["family"],
         "tier": job["tier"],
         "total_score": 0.0,
@@ -198,12 +204,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark a Decode the Storm bot.")
     parser.add_argument("bot", nargs="?", default="bot.py", help="Path to bot file (default: bot.py)")
     parser.add_argument("--suite", choices=["all", "realistic", "edge", "public"], default="all")
+    parser.add_argument("--pack", choices=["all", "v1", "v2"], default="all")
     parser.add_argument("--filter", default=None, help="Substring filter on scenario id or family")
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     parser.add_argument("--json", dest="json_out", default=None, help="Write JSON results to file")
     args = parser.parse_args()
 
-    jobs = _load_jobs(args.suite, args.filter)
+    jobs = _load_jobs(args.suite, args.pack, args.filter)
     if not jobs:
         print("No scenarios matched.")
         sys.exit(1)
@@ -214,7 +221,7 @@ def main() -> None:
     wall_s = time.perf_counter() - t0
 
     # Per-map table
-    print(f"Benchmark: {args.bot} | suite={args.suite} | maps={len(results)} | workers={args.workers} | wall={wall_s:.1f}s")
+    print(f"Benchmark: {args.bot} | suite={args.suite} | pack={args.pack} | maps={len(results)} | workers={args.workers} | wall={wall_s:.1f}s")
     print("-" * 124)
     print(
         f"{'TIER':4} {'SCENARIO':37} {'SCORE':>6}  {'VAL':>5} {'SLA':>5} {'EFF':>5} {'SAF':>5} {'ERL':>4}  "
@@ -253,6 +260,23 @@ def main() -> None:
             f"{sum(x['invalid_actions'] for x in rs):4d} {sum(1 for x in rs if x['error']):3d} "
             f"{max(x['cpu_total_s'] for x in rs):7.1f}s {max(x['max_tick_wall_ms'] for x in rs):6.0f}ms"
         )
+
+    # Pack summary (when running --pack all with both v1 and v2 present)
+    packs_present = {r["pack"] for r in results}
+    if args.pack == "all" and "v1" in packs_present and "v2" in packs_present:
+        print("\n--- Pack Summary ---")
+        for pk in ("v1", "v2"):
+            prs = [r for r in results if r["pack"] == pk]
+            pr_real = [r for r in prs if r["tier"] == "realistic"]
+            rs_s = [r["total_score"] for r in pr_real] if pr_real else [r["total_score"] for r in prs]
+            d7 = _expected_7_draw(rs_s) if pr_real else 0.0
+            print(
+                f"{pk.upper()} ({len(prs):2d} maps, {len(pr_real):2d} real): real_mean={statistics.mean(rs_s):.1f}  "
+                f"real_min={min(rs_s):.1f}  expected_7_draw={d7:.1f}  "
+                f"crashes={sum(r['crashed'] for r in prs)}  nfz={sum(r['nfz_violations'] for r in prs)}  "
+                f"inv={sum(r['invalid_actions'] for r in prs)}  errors={sum(1 for r in prs if r['error'])}  "
+                f"max_cpu={max(r['cpu_total_s'] for r in prs):.1f}s"
+            )
 
     # Tier aggregates
     print("\n--- Tier Aggregates ---")

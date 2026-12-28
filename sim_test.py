@@ -99,11 +99,14 @@ def edge(bot="bot.py"):
     surge0 = json.loads(json.dumps(valley))
     surge0["storms"][0]["surges"] = [{"warn_tick": -10, "start_tick": 0, "end_tick": 45, "surge_radius": 120}]
     cases = {"surge at tick 0": (surge0, ()), "planner fails for 30 ticks": (valley, range(90, 120)),
-             "doorstep abort (seed 44)": (synth(44), ()), "endgame hover (seed 55)": (synth(55), ())}
-    for name, (scenario, fail_at) in cases.items():
-        _, s, _, _, crashes = play((bot, scenario, {}), fail_at)
-        print(f"{name:28} {s['total_score']:6.1f} crashes {crashes}")
-        assert not crashes, name
+             "doorstep abort (seed 44)": (synth(44), ()), "endgame hover (seed 55)": (synth(55), ()),
+             "lost detour (seed 68)": (synth(68), ()), "lost detour (seed 114)": (synth(114), ()),
+             "work limit (bm_30)": (json.loads(next(Path("benchmark_scenarios").glob("bm_30*")).read_text()), ())}
+    with ProcessPoolExecutor(len(cases)) as pool:
+        res = list(pool.map(play, [(bot, m, {}) for m, _ in cases.values()], [f for _, f in cases.values()]))
+    for name, (_, s, cpu, _, crashes) in zip(cases, res):
+        print(f"{name:28} {s['total_score']:6.1f} crashes {crashes} cpu {cpu:.1f}s")
+        assert not crashes and cpu < 30, name
 
 
 def main():
