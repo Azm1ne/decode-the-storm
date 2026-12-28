@@ -184,3 +184,38 @@ would give +9.8 ± 4.1. Hidden orders are really worth 295-574, not 130 (`zone`)
 70/30 over 7 random maps: +12.1 on the unused seeds, +4.3 on pub+ikat+rafi. ikat and Rafi maps were used to choose the fleet; seeds 204-275 were not used for
 anything. CPU alone: bm_30 17.0 s, bm_60 20.8 s (old 17.1 and 23.1); 38.7 s for bm_60 with nine maps running. Not run on the candidate: `run.py --check`,
 `sim_test.py --edge`. The final test of the patched candidate was stopped by the user before it began.
+
+## 2026-12-28 (night): the 18-point bug report
+
+Branch `fix/bot-bug-report`. "Before" is the bot of c4d8357. One deterministic run per map; ± is the standard error of per-map differences.
+Each reported bug first got a test on the real engine (`tests/test_bot_bugs.py`): 19 of its 22 tests fail on the old bot, all pass now.
+
+**Fixed:** hovering at the end counts storms and zones; the choice of detour counts the cargo; going home avoids closed and dark hubs and waits
+outside a zone; docked drones wait inside a zone; exact flight model (strong wind, walls, overlapping zones, tailwind reach); delivery
+drain by place; radii 24.998 and 19.998; surge forecast (second surges, short warnings, shrinking storms); several blackouts per hub;
+charging during an outage; look-ahead with cargo left aboard; weight filter before the 12-order cut; safer fallback; tighter work limit;
+one CHARGE per pad, trip chargers first; a Heavy in small fleets.
+
+**Found on the way, not in the report**
+- After a recon scan the flight home was planned from the zone's centre, but the drone turns at sensor range, up to 150 units away.
+- The plan "hover until the end" had no reserve, so a small error made drones turn away one move before the drop (bm_33, seed 214).
+- A stranded drone now hovers beside a coming storm, or delivers what is in reach if it is lost anyway.
+- A first version ranked ways home by time with 1 battery to spare and crashed 2 drones on ikat's maps. It now needs the normal reserve.
+- Planning every flight home from the exact drop point is right but took 4x the CPU: shared points let results be reused. The exact
+  point is used after scans, at the doorstep and in storms.
+
+| Suite | Before | After | Change | Crashes | NFZ hits |
+|---|---|---|---|---|---|
+| Public round score | 661.3 | 664.4 | mean +6.5 ± 6.7 | 0 to 0 | 0 to 0 |
+| bm_01-60 mean | 480.0 | 489.0 | +9.0 ± 3.5 | 3 to 0 | 21 to 2 |
+| Seeds 200-223, 300-329 and 40 trial maps, mean | 528.3 | 529.1 | +0.8 ± 1.8 | 0 to 0 | 3 to 2 |
+| ikat's 30 maps and the public 4, mean | 605.2 | 603.0 | -2.2 ± 3.3 | 0 to 0 | 1 to 1 |
+| Seeds 0-131 mean / min | 562.0 / 447.8 | 565.9 / 448 | not paired | 0 to 0 | 12 to 4 |
+
+- **Not seen while fixing:** seeds 300-329 and the trial maps. The others were used to find crash causes.
+- **CPU** with 2-3 processes: bm_30 16 s, bm_53 11-16 s, bm_60 12 s, public 4-9 s. With 10 processes the worst map measures about 31 s.
+- **The remaining zone hits** (traced on bm_56, seed 202 and hidden_013, not explained in depth): on the first two a drone was on its way to
+  an order, where a hit is priced at 6.25 points; on hidden_013 it was flying home on a low battery.
+- **Official check** (`run.py --check`): passes on all 104 maps in `scenarios/` and `benchmark_scenarios/`.
+- **Not done:** recharge or relay legs in trips, two-waypoint detours, dropping undeliverable cargo, live estimate of the reward total, lower
+  time price near the end, a guaranteed Scout. Earlier tests of the detour, total and time-price ideas showed no gain beyond noise.

@@ -1,16 +1,16 @@
 # State (2026-12-28, 22:15)
 
-**Phase:** `bot.py` is unchanged and submittable (public 661.3, all official checks pass, 0 crashes on 108 new teammate maps). A better bot is
-ready to finish in `experiments/`; it needs one patch and a full test before it replaces `bot.py`. The slides have not been started.
+**Phase:** `bot.py` now has the fixes of PR #1 and is submittable (public 664.4, all official checks pass, 0 crashes on 244 maps). The candidate in
+`experiments/` is based on the bot before PR #1 and lacks its fixes, so do not copy it over `bot.py` as it is.
 
 **Running:** nothing.
 
 **Next**
-1. Finish the new bot (about 10 minutes of runs):
+1. Finish the new bot (about 10 minutes of runs). Old = the current `bot.py`; bring the fixes of PR #1 into the candidate before step 2:
    `cp experiments/bot_candidate.py /tmp/new.py && patch /tmp/new.py experiments/relay_fixes_UNTESTED.patch`, then for old and new:
    `python3 experiments/eval_maps.py BOT.py pub,ikat,akul,rafi OUT.json`, the same with `bench` and `syn204-276`, and `compare_maps.py OLD.json NEW.json`.
    Accept if there are 0 crashes and it is no worse than the candidate (table in the notebook, last entry). Otherwise use the candidate without the patch.
-2. Copy it to `bot.py`; run `python3 run.py --check --scenario pub_...` (4 maps) and `python3 sim_test.py --edge`; time bm_30 and bm_60 alone. Update
+2. Copy it to `bot.py`; run `python3 run.py --check --scenario pub_...` (4 maps), `python3 sim_test.py --edge` and `python3 tests/test_bot_bugs.py`; time bm_30 and bm_60 alone. Update
    `EXPLANATION.md` (fleet, relays, scores, limits). Never edit `bot.py` during runs.
 3. Slides and video script (request below). Only after step 2, so the replays show the final bot.
 4. Team code: `cp bot.py <team_code>.py`, run the checks on it, submit. Rafi's 8 `holdout/` maps: once, at the very end.
@@ -29,7 +29,7 @@ ready to finish in `experiments/`; it needs one patch and a full test before it 
 - Comparison material: A* (rejected), nine fleets, pad rule (rejected), early recon (rejected), relay ceiling; all in the notebook's last entry.
 
 **For teammates tuning parameters:** use `experiments/eval_maps.py` on pub, ikat and rafi, compare map by map with `bot.py`, and accept only gains above twice the
-standard error with no new crashes. Synthetic seeds 0-275 are used; fresh ones start at 276. Most useful new maps: heavy cargo, 145-205 orders.
+standard error with no new crashes. Synthetic seeds 0-275 and 300-329 are used; fresh ones are 276-299 and 330 up. Most useful new maps: heavy cargo, 145-205 orders.
 
 **Open:** team code and name, submission deadline, upload link.
 
@@ -37,9 +37,9 @@ standard error with no new crashes. Synthetic seeds 0-275 are used; fresh ones s
 
 | Claim | Status |
 |---|---|
-| `bot.py`: public 661.3, 0 crashes, 0 NFZ hits | VERIFIED (official runner) |
-| `bot.py`: 0 crashes on 108 unseen teammate maps | VERIFIED |
-| Candidate beats `bot.py` by 13.8 ± 2.5 on 72 unused seeds, 0 crashes on 244 maps | VERIFIED, on synthetic maps for the gain; on ikat +2.0 ± 5.4, Akul85 -2.9 ± 4.6 |
+| `bot.py` (PR #1 merged): public 664.4, 0 crashes, 0 NFZ hits | VERIFIED (official runner) |
+| PR #1 against the bot before it, 244 maps: +3.2 ± 1.3, crashes 3 to 0, NFZ hits 32 to 4 | VERIFIED; the clear gain is on the 60 stress maps (+9.0 ± 3.5), ikat -3.4 ± 3.6 |
+| Candidate beats the bot before PR #1 by 13.8 ± 2.5 on 72 unused seeds, 0 crashes on 244 maps | VERIFIED, on synthetic maps for the gain; on ikat +2.0 ± 5.4, Akul85 -2.9 ± 4.6 |
 | Candidate lowers the public score to 651 | VERIFIED (public counts 10%, private 60%) |
 | Candidate is worse on heavy-cargo maps | SUPPORTED (bm_16, bm_46); the guide warns of heavier cargo |
 | Relay fixes in the patch help | SUGGESTIVE ONLY: +6 on variants of 5 relay maps; not run elsewhere |
@@ -47,8 +47,8 @@ standard error with no new crashes. Synthetic seeds 0-275 are used; fresh ones s
 | ~~Few charging pads call for a different fleet~~ | NOT SUPPORTED on unused seeds |
 | ~~RRSH is the best fleet~~ | RETRACTED: one Heavy is +10.1 ± 2.8 on unused seeds |
 | A* or early recon is worth building | NOT SUPPORTED (+2.7 ± 3.1; +0.5 ± 3.7) |
-| CPU stays under 30 s | VERIFIED alone on this laptop (worst 23 s); 38.7 s on a busy one |
-| 562.0 mean, 0 crashes on seeds 0-131 (`bot.py`) | VERIFIED on synthetic maps; four of these seeds were used to find fixes |
+| CPU stays under 30 s | VERIFIED alone on this laptop (`bot.py` worst 14.8 s, bm_60); 28.9 s on a busy one |
+| 565.9 mean, 0 crashes on seeds 0-131 (`bot.py`) | Reported in PR #1, not rerun at the merge; four of these seeds were used to find fixes |
 | ~~0 crashes, public 666.9~~ (bot at b0f844c) | RETRACTED: crashed on seeds 44 and 55 |
 
 **Remotes:** `origin` = private Azm1ne/decode-the-storm, `upstream` = organisers' starter kit. Branch `main`. Keep `EXPLANATION.md` in sync with `bot.py`.
