@@ -1,119 +1,182 @@
-# Decode the Storm — Participant Guide
+<div align="center">
 
-**Decode December Final Round** · Engine `2.1.0` · 5 hours · 40 teams · AI & coding agents allowed · Top-3 podium selection
+# Decode the Storm: Drone Fleet Controller
 
-You draft and command a heterogeneous fleet of delivery drones across a `1000 x 1000` disaster zone for `240` simulated ticks. Your controller runs online against unseen, over-subscribed maps (`145–205` orders each) featuring wind shifts, wind-coupled surging storms, dynamic no-fly zones (NFZs), hub power blackouts, perishable cold-chain cargo, hub-to-hub relays, and passive reconnaissance zones.
+**An autonomous controller that flies a mixed drone fleet through storms, no-fly zones and power cuts, and plans again on every tick.**
 
-Do not modify files inside `skyfleet/` or `scenarios/`. Official evaluation runs only your single submitted `.py` file against the organizer's copy of the engine and scenario suite.
+![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)
+![Dependencies](https://img.shields.io/badge/dependencies-none-2ea44f)
+![Public score](https://img.shields.io/badge/public_score-661.3-f5c542)
+![Crashes](https://img.shields.io/badge/crashes_on_public_maps-0-2ea44f)
 
-## Setup and quickstart
+<img src="docs/images/valley-live.png" alt="Replay of our bot on Valley Ops at tick 100: nine drones deliver around a surging storm and an active no-fly zone, with no crashes" width="100%">
 
-Requirements: Python 3.9 or newer (`numpy` is optional and pre-installed on the judging machine). The starter `bot.py` includes `from __future__ import annotations` so PEP 604 union syntax (`|`) works cleanly on Python 3.9+.
+*Our bot on Valley Ops, tick 100. A storm surges over hub H2 and a no-fly zone is active: no crashes, no zone hits.*
 
-Run commands from inside the `participant/` folder. On Windows use `py`; on macOS or Linux use `python3`.
+</div>
+
+[Results](#results) · [Quick start](#quick-start) · [Approach](#our-approach) · [Algorithm](#the-algorithm) · [Testing](#how-we-tested-it) · [Limits](#honest-limits) · [Repository](#repository-map)
+
+## The problem
+
+A 1000 × 1000 disaster zone, 240 ticks, and more orders than any fleet can deliver. The controller drafts a fleet within a budget, then gives
+every drone an order on every tick. Wind pushes drones around, storms move and suddenly grow, no-fly zones open and close, hubs lose power,
+medicine loses value with time, and an empty battery destroys the drone.
+
+The final maps are hidden, so the bot has to work on maps it has never seen. This is our entry for the Decode December final round (engine 2.1.0).
+
+## Results
+
+Measured with the official runner on the four public maps:
+
+| Map | Starter bot | **Our bot** | Delivered | Crashes (starter → ours) |
+|---|---:|---:|---:|---:|
+| Valley Ops | 201.0 | **722.6** | 101 of 145 | 9 → **0** |
+| Gale Corridor | 176.9 | **661.6** | 103 of 155 | 8 → **0** |
+| Cold Chain Surge | 215.9 | **651.9** | 111 of 160 | 9 → **0** |
+| Frontier Relay | 100.2 | **642.0** | 76 of 145 | 10 → **0** |
+| **Round score** (70% average + 30% worst) | 151.5 | **661.3** | | 36 → **0** |
+
+No-fly zone hits and invalid actions: 0 on all four maps.
+
+<img src="docs/images/ours-vs-starter.png" alt="Compare mode at the final tick of Valley Ops: our bot scores 722.64, the starter bot 200.95 with wrecked drones on the map" width="100%">
+
+*The same map at the last tick: ours on the left (722.64), the starter bot on the right (200.95, with its wrecks on the map).*
+
+On 132 randomly generated practice maps the average is 562, the worst 448, with no crashes.
+
+## Quick start
+
+Python 3.9 or newer. Nothing to install.
 
 ```bash
-# Run the starter controller on the first public scenario and open Viewer v2
-py run.py --scenario pub_01_valley_ops --view
+# play one map and open the replay viewer
+python3 run.py --scenario pub_01_valley_ops --view
 
-# Evaluate your controller across all four public scenarios
-py run.py --all
-
-# Run AST security, CPU/wall-clock timing, fleet-draft, and determinism checks
-py run.py --check --all
+# official checks: sandbox, fleet, CPU time, determinism
+python3 run.py --check --scenario pub_01_valley_ops
 ```
 
-Useful flags for `run.py`:
-- `--bot path/to/my_bot.py` tests a different controller file instead of `bot.py`.
-- `--no-snapshots` hides the periodic tick table and prints only the final breakdown.
-- `--save-replay path/to/replay.json` writes the replay JSON directly to disk (useful for Compare Mode without launching `--view`).
+On Windows use `py` instead of `python3`. In the viewer, **Space** plays, the **arrow keys** step, **L** shows what each drone is doing, and **V** opens
+presentation mode.
 
-## Event format and deliverables
+## Our approach
 
-Each team submits **two** deliverables:
+We split one large problem into smaller ones and connected them with a single currency: **expected score points**. Deliveries earn points; time,
+battery and zone hits cost points. Every decision is a comparison of two numbers.
 
-1. **Single Python controller file (`<team_code>.py`)** defining `class SkyFleetController` with `__init__(self, config)`, `decide(self, state)`, and optional `select_fleet(self, config)`.
-2. **Explanatory Video (3–5 minutes)** walking through your design, replays, and trade-offs (use your own voice or clear written captions — **no AI-generated voiceovers**). Tip: press `V` in Viewer v2 to enter Video Presentation Mode while recording.
+| Question | Our answer |
+|---|---|
+| What will the weather do? | Project wind, storms, zones and blackouts forward with the engine's own rules |
+| How does a drone get there? | Simulate the flight tick by tick, and try detours around the hazard it meets |
+| Which orders go together? | Beam search over trips of up to three stops |
+| Who takes which order? | Shuffled greedy assignment with local improvement |
+| Can the drone get home? | A trip without a safe way back is never offered |
+| What if the forecast was wrong? | Throw the plan away and make a new one next tick |
 
-> [!NOTE]
-> Follow the official event announcement for submission portal upload URL, assigned `<team_code>` prefix, and video file format/size limit.
+## The algorithm
 
-### Final Round composite score (uncapped above 1000)
+```mermaid
+flowchart LR
+    S([State at tick t]) --> F[1 Forecast<br/>wind, storms, zones]
+    F --> L[2 Flight model<br/>time, battery, detours]
+    L --> T[3 Trip search<br/>beam search per drone]
+    T --> G{Safe way<br/>home?}
+    G -- no --> X[Drop the trip]
+    G -- yes --> A[4 Team assignment<br/>250 shuffles]
+    A --> C[5 One action per drone]
+    C -- next tick --> S
+```
+
+**0. Draft the fleet.** Repeat Runner, Runner, Scout, Heavy until the budget runs out, starting at the hubs with the most charging pads. Scouts are fast
+with small urgent orders, Runners do most of the work, and only Heavies lift orders above 7.5 kg.
+
+**1. Forecast.** Every tick, wind, storm positions, surges and zones are projected 80 ticks ahead.
+
+**2. Flight model.** A closed formula prices flights with no hazard near them. All others are simulated tick by tick with drift, storm slowdown and storm
+drain. If the direct line meets a hazard, the bot also tries four waypoints, two on each side, and keeps the cheapest way.
+
+**3. Trip search.** For each drone the bot looks at trips of the form *go to a hub, charge for a while, load, deliver up to three orders, get home*. A beam
+search of width 3 keeps the best partial trips. Each trip is worth:
 
 ```text
-Private Final = 0.70 * Avg(7 private scenarios) + 0.30 * Min(7 private scenarios)
-Public Final  = 0.70 * Avg(4 public scenarios)  + 0.30 * Min(4 public scenarios)
-Video Score   = video_score_100 * 10.0          (weighted at 30%, max 300.0 pts)
-
-Composite     = 0.60 * Private Final + 0.10 * Public Final + 0.30 * (video_score_100 * 10.0)
+points = delivery value + on-time value + early bonus + work credit
+       - 0.18  × (ticks used + ticks needed to recharge)
+       - 0.011 × battery used
+       - 6.25  × no-fly zone hits
 ```
 
-Scenario scores have a `1000` base plus up to `+60.0` uncapped `early_bonus` (no hard `1000` clamp), and pass through uncapped into the Final Round composite.
+The price per tick matters most: it makes a drone choose two quick deliveries over one slow, slightly richer one.
 
-| Pillar | Weight | Base composite points |
-| :--- | :---: | :---: |
-| Private hidden scenarios (7 maps) | `60%` | `600.0` (uncapped with `early_bonus`) |
-| Public scenarios (4 maps) | `10%` | `100.0` (uncapped with `early_bonus`) |
-| Explanatory video (3–5 min) | `30%` | `300.0` |
+**4. Team assignment.** Two drones cannot carry the same order. Drones pick their best free trip one after another, and the picking order is shuffled 250 times,
+keeping every change that does not lower the team's total. An idle drone costs 3 points, so nobody waits without a reason. Drones that are out delivering
+already reserve their next load.
 
-### Video rubric (`100%` video score = `30%` of Final Round)
+**5. Act and repeat.** Only the first action of each trip is carried out. New orders and warnings change the plan on the next tick.
 
-| Criterion | Video weight | Final Round weight | What judges evaluate |
-| :--- | :---: | :---: | :--- |
-| Strategy & Trade-offs | `35%` | `10.5%` | Why you chose your fleet composition, routing, energy, and prioritization design over alternatives |
-| Replay Walkthrough | `30%` | `9.0%` | Clear walkthrough of real recorded runs showing key decisions, hazards, and score outcomes |
-| Generalization & Edge Cases | `20%` | `6.0%` | How your controller adapts to unseen maps, tight budgets, storms, NFZs, power blackouts, relays, perishables, and hidden orders |
-| Clarity & Honest Limitations | `15%` | `4.5%` | Concise presentation, transparent credit/AI workflow summary, and candid failure modes or remaining weaknesses |
+<img src="docs/images/decision-labels.png" alt="Gale Corridor at tick 88 with labels showing each drone's current decision, such as deliver CRITICAL, pickup H1 and return H4" width="100%">
 
-**No AI-generated voiceovers:** Narrate your video with your own voice or use clear written captions.
+*Each drone shows its decision (Gale Corridor, tick 88): `deliver CRITICAL`, `pickup H1`, `return H4`, `top up`.*
 
-### Scenario score overview (1000 base + up to +60 bonus, uncapped)
+### Safety rules
 
-| Component | Max points | Summary |
-| :--- | :---: | :--- |
-| `delivery_value` | `450` | Priority-weighted reward scaled by perishable freshness |
-| `ontime_sla` | `250` | Priority-weighted freshness reward delivered on or before `deadline_tick` |
-| `energy_efficiency` | `175` | Asymptotic curve `eff_raw / (eff_raw + 32.0)` scaled by delivery coverage |
-| `fleet_safety` | `125` | Penalizes crashes, active NFZ violations, and invalid actions |
-| `early_bonus` | `+60` | Uncapped early-turnaround bonus for on-time `CRITICAL` and `URGENT` deliveries |
+- **Always a way home.** A trip counts only if the drone can reach a hub afterwards with battery to spare. Near a storm that could still surge, the reserve
+  grows by 60% of the flight home. The only exception: near the end, a drone may hover until the run is over.
+- **Keep the detour.** A drone flying home remembers its detour. Two drones once crashed because they chose a new one every tick.
+- **Know the time limit.** Bots cannot read a clock, so ours counts its own work and plans less deeply when a map gets too expensive.
+- **Never stop playing.** If the planner fails, every drone flies to its nearest hub and charges.
 
-If your controller raises an exception, returns an invalid fleet draft (`DRAFT_INVALID`), or exceeds a runtime limit on a scenario, it scores `0.0` on that scenario only while keeping valid scores from the remaining scenarios.
+<table>
+<tr>
+<td width="50%"><img src="docs/images/cold-chain-blackout.png" alt="Cold Chain Surge at tick 110 with hub H1 without power and a no-fly zone next to it"></td>
+<td width="50%"><img src="docs/images/frontier-hazards.png" alt="Frontier Relay at tick 110 with a surging storm, an active no-fly zone and hub H3 without power"></td>
+</tr>
+<tr>
+<td><em>Cold Chain Surge: hub H1 has no power, beside an active no-fly zone.</em></td>
+<td><em>Frontier Relay: storm surge, no-fly zone and blackout at once.</em></td>
+</tr>
+</table>
 
-## Rules at a glance
+## How we tested it
 
-| Allowed | Not allowed |
-| :--- | :--- |
-| Edit `bot.py` and organize helpers inside that single `.py` file | Modify `skyfleet/` or `scenarios/` (ignored during judging) |
-| Use AI assistants, coding agents, and local tuning scripts | Import disallowed modules (`os`, `sys`, `subprocess`, `socket`, `requests`, etc.) |
-| Import allowed stdlib modules, `numpy`, and `skyfleet.helpers` | Call `open()`, `eval()`, `exec()`, `compile()`, `dir()`, or access dunders/frames |
-| Use `getattr(obj, "normal_attr")` with a constant string name | Use dynamic `getattr(obj, var)`, dunder `getattr`, or alias `getattr` |
-| Use `random.Random(seed)` with a fixed seed in `__init__` | Submit multiple files or share/copy another team's submission |
+- **Many maps, not four.** Generated practice seeds, 60 maps built to break the bot, and separate map packs from team members.
+- **Paired comparison.** Old and new bot play the same maps. A change counts when its average gain is clearly larger than its standard error.
+- **Unused maps for the final word.** Maps used to find an idea are not used to prove it.
+- **Failures are written down.** Rejected ideas and withdrawn claims are in the [lab notebook](LAB_NOTEBOOK.md).
 
-## Folder layout
+```bash
+python3 sim_test.py --edge          # regression checks for past crashes
+python3 sim_test.py bot.py 16       # public maps and 16 practice seeds
+python3 benchmark.py bot.py         # the 60 stress maps
+```
 
-- `bot.py` — starter controller file (`class SkyFleetController`).
-- `run.py` — local runner, replay exporter (`--save-replay`), Viewer v2 launcher (`--view`), and pre-submission checker (`--check`).
-- `skyfleet/` — deterministic v2.1 engine (`2.1.0`), helpers, scorer, validator, and AST security sandbox.
-- `scenarios/` — four public scenarios: `pub_01_valley_ops`, `pub_02_gale_corridor`, `pub_03_cold_chain_surge`, `pub_04_frontier_relay`.
-- `viewer/index.html` — offline Viewer v2 replay console with biomes, sprites, fleet roster, layer toggles, Compare Mode, and Video Presentation Mode.
-- `docs/` — complete API, physics, scoring, and tooling reference guides.
+**What we learned:** safety was worth its price. An earlier version scored 667 on the public maps but crashed drones on new ones; we kept the safer bot at 661.
+Most crashes came from small measuring mistakes, such as pricing the flight home from slightly the wrong spot.
 
-## Submission checklist
+## Honest limits
 
-1. Keep all controller code in one file named `<team_code>.py` defining `class SkyFleetController`.
-2. Run `py run.py --bot <team_code>.py --check --all` and confirm all checks pass with zero errors and deterministic replays.
-3. Verify your runtime stays inside the judging limits:
-   - `__init__` + `select_fleet`: `<= 5,000 ms` CPU time
-   - Total `decide()` per scenario: `<= 30,000 ms` CPU time (`125 ms/tick` average)
-   - Single-tick wall-clock cap: `<= 2,000 ms`
-4. Only import from: `__future__`, `math`, `heapq`, `collections`, `itertools`, `statistics`, `random`, `dataclasses`, `typing`, `functools`, `bisect`, `copy`, `enum`, `json`, `numpy` (excluding `ctypeslib`, `f2py`, `distutils`, `testing`, and `npyio`), and `skyfleet.helpers` (via `from skyfleet.helpers import ...` or `import skyfleet.helpers as h`).
-5. Prepare and upload your 3–5 minute explanatory video before the submission deadline.
+- **Very harsh maps still hurt.** On the 60 stress maps the bot loses 3 drones and enters no-fly zones 21 times.
+- **No planned recharging halfway.** Orders too far for one charge are skipped.
+- **CPU time.** Public maps take about 4 to 8 s of the allowed 30 s. The two heaviest stress maps take 17 and 23 s, and can pass 30 s on a busy computer.
+- **Practice maps are our guess** at the hidden ones, so practice scores do not predict the final score.
 
-> [!NOTE]
-> The markdown guides below are the authoritative reference for Decode the Storm.
+**In progress, not in `bot.py` yet:** [pull request #1](https://github.com/Azm1ne/decode-the-storm/pull/1) fixes the known crashes and most zone hits, and
+`experiments/bot_candidate.py` adds relays and a different fleet mix.
 
-## Reference guides
+## Repository map
 
-- [API reference](docs/API_REFERENCE.md) — `SkyFleetController` contract, `select_fleet()`, `config`, `state`, all 6 actions, `skyfleet.helpers`, sandbox rules, and invalid-action rules.
-- [Rules and scoring](docs/RULES_AND_SCORING.md) — tick order, 3 drone classes, exact physics & hazard rules (blackouts, wind-coupled surging storms), perishable freshness, passive recon, worked score example, and scenario overview.
-- [Debugging and tooling](docs/DEBUGGING_AND_TOOLING.md) — `run.py` CLI, Viewer v2 features & keyboard shortcuts, Video Presentation Mode (`V`), Compare Mode, `debug_label` tags, and troubleshooting FAQ.
+| Path | Contents |
+|---|---|
+| [`bot.py`](bot.py) | The controller, the only file that is submitted |
+| [`EXPLANATION.md`](EXPLANATION.md) | The bot in simple words |
+| [`LAB_NOTEBOOK.md`](LAB_NOTEBOOK.md), [`STATE.md`](STATE.md) | Every experiment, and the current status |
+| `run.py`, `skyfleet/`, `viewer/` | Official runner, engine and replay viewer (unchanged) |
+| `scenarios/` | The 4 public maps (`pub_`) and 40 practice maps (`trial_`) |
+| `sim_test.py`, `benchmark.py`, `benchmark_scenarios/` | Our tests and stress maps |
+| [`tests/hidden_maps/`](tests/hidden_maps/README.md), `generated_maps_by_rafi/` | More practice maps |
+| `experiments/` | Ideas being tested |
+| [`docs/PARTICIPANT_GUIDE.md`](docs/PARTICIPANT_GUIDE.md) | The organisers' original guide, with links to the rules and the API |
+
+## Use of AI
+
+Claude Code wrote the bot and its test tools and ran the experiments, under the team's direction. AI assistants also made some of the practice maps.
