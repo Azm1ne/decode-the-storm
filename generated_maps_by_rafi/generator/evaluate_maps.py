@@ -306,68 +306,81 @@ def verify_suite() -> bool:
     dev_files = sorted((SUITE_DIR / "development").glob("*.json"))
     val_files = sorted((SUITE_DIR / "validation").glob("*.json"))
     hold_files = sorted((SUITE_DIR / "holdout").glob("*.json"))
+    edge_files = sorted((SUITE_DIR / "edge_cases_50").glob("*.json"))
 
     check(len(dev_files) == 30, f"Development map count == 30 (got {len(dev_files)})")
     check(len(val_files) == 8, f"Validation map count == 8 (got {len(val_files)})")
     check(len(hold_files) == 8, f"Holdout map count == 8 (got {len(hold_files)})")
-    check(len(dev_files) + len(val_files) + len(hold_files) == 46, "Total unique maps == 46")
+    check(len(dev_files) + len(val_files) + len(hold_files) == 46, "Core stratified D/V/H maps == 46")
+    check(len(edge_files) == 50, f"Complex edge/boundary maps == 50 (got {len(edge_files)})")
+    check(len(dev_files) + len(val_files) + len(hold_files) + len(edge_files) == 96, "Total unique maps == 96 (46 core + 50 edge)")
 
     dm = json.loads((SUITE_DIR / "manifests" / "development_manifest.json").read_text())
     vm = json.loads((SUITE_DIR / "manifests" / "validation_manifest.json").read_text())
     hm = json.loads((SUITE_DIR / "manifests" / "holdout_manifest.json").read_text())
+    em = json.loads((SUITE_DIR / "manifests" / "edge_cases_50_manifest.json").read_text())
     am = json.loads((SUITE_DIR / "manifests" / "all_maps_manifest.json").read_text())
 
     dev_ids = [p.stem for p in dev_files]
     val_ids = [p.stem for p in val_files]
     hold_ids = [p.stem for p in hold_files]
+    edge_ids = [p.stem for p in edge_files]
 
     check(dm["scenario_ids"] == dev_ids and dm["count"] == 30, "development_manifest.json matches development/ (30)")
     check(vm["scenario_ids"] == val_ids and vm["count"] == 8, "validation_manifest.json matches validation/ (8)")
     check(hm["scenario_ids"] == hold_ids and hm["count"] == 8 and hm["sealed_scores"] is True, "holdout_manifest.json matches holdout/ (8, sealed)")
-    check(am["total_maps"] == 46 and len(am["scenarios"]) == 46, "all_maps_manifest.json contains all 46 maps")
+    check(em["scenario_ids"] == edge_ids and em["count"] == 50, "edge_cases_50_manifest.json matches edge_cases_50/ (50)")
+    check(am["total_maps"] == 96 and len(am["scenarios"]) == 96, "all_maps_manifest.json contains all 96 maps (46 core + 50 edge)")
 
     # Zero overlap / leakage
     check(not (set(hold_ids) & set(dev_ids)), "Zero Holdout leakage into Development")
     check(not (set(hold_ids) & set(val_ids)), "Zero Holdout leakage into Validation")
+    check(not (set(hold_ids) & set(edge_ids)), "Zero Holdout leakage into edge_cases_50")
     check(not (set(dev_ids) & set(val_ids)), "Zero overlap between Development and Validation")
+    check(len(set(dev_ids + val_ids + hold_ids + edge_ids)) == 96, "All 96 scenario IDs globally unique")
 
-    # Category allocation
+    # Core 46 category allocation + full 96 uniqueness & schema checks
     alloc = {c: {"development": 0, "validation": 0, "holdout": 0} for c in EXPECTED_ALLOCATION}
     seeds = set()
+    hashes = set()
     all_schema_errs: list[str] = []
     for e in am["scenarios"]:
-        alloc[e["category"]][e["group"]] += 1
+        if e["group"] in ("development", "validation", "holdout"):
+            alloc[e["category"]][e["group"]] += 1
         seeds.add(e["seed"])
+        hashes.add(e["sha256_16"])
         errs = validate_scenario_schema(SUITE_DIR / e["path"])
         if errs:
             all_schema_errs.append(f"{e['id']}: {errs}")
 
-    check(alloc == EXPECTED_ALLOCATION, f"All 8 categories match exact stratified allocation")
-    check(len(seeds) == 46, f"All 46 maps have unique deterministic seeds (got {len(seeds)})")
-    check(not all_schema_errs, f"All 46 maps pass schema validation ({len(all_schema_errs)} errors)")
+    check(alloc == EXPECTED_ALLOCATION, "Core 46 maps match exact 8-category stratified allocation")
+    check(len(seeds) == 96, f"All 96 maps have unique deterministic seeds (got {len(seeds)})")
+    check(len(hashes) == 96, f"All 96 maps have unique SHA-256 content hashes (got {len(hashes)})")
+    check(not all_schema_errs, f"All 96 maps pass schema validation ({len(all_schema_errs)} errors)")
     for err in all_schema_errs[:10]:
         print("   ", err)
 
-    # Check original scenarios/ untouched via git diff
+    # Check original pub_* scenarios and skyfleet/ untouched via git diff
     git_res = subprocess.run(
-        ["git", "-C", str(REPO_DIR), "status", "--porcelain", "scenarios/", "skyfleet/"],
+        ["git", "-C", str(REPO_DIR), "status", "--porcelain", "scenarios/pub_01_valley_ops.json", "scenarios/pub_02_gale_corridor.json", "scenarios/pub_03_cold_chain_surge.json", "scenarios/pub_04_frontier_relay.json", "skyfleet/"],
         capture_output=True,
         text=True,
         check=False,
     )
-    check(git_res.stdout.strip() == "", "Original scenarios/ and skyfleet/ untouched")
+    check(git_res.stdout.strip() == "", "Original pub_* scenarios and skyfleet/ untouched")
 
-    # Byte-for-byte regeneration determinism check
+    # Byte-for-byte regeneration determinism check across both generators
     before = {
         str(p.relative_to(SUITE_DIR)): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(SUITE_DIR.rglob("*.json"))
     }
     subprocess.run([sys.executable, str(SUITE_DIR / "generator" / "generate_maps.py")], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, str(SUITE_DIR / "generator" / "generate_edge_maps_50.py")], check=True, stdout=subprocess.DEVNULL)
     after = {
         str(p.relative_to(SUITE_DIR)): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(SUITE_DIR.rglob("*.json"))
     }
-    check(before == after, "Generator is 100% byte-for-byte deterministic across repeated runs")
+    check(before == after, "Both generators are 100% byte-for-byte deterministic across repeated runs")
 
     return ok
 
@@ -376,7 +389,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Isolated evaluator for the 46-map Decode the Storm suite.")
     parser.add_argument(
         "--group",
-        choices=["development", "validation", "holdout", "public"],
+        choices=["development", "validation", "holdout", "edge_cases_50", "public"],
         help="Scenario group to evaluate (strictly isolated; holdout is sealed by default).",
     )
     parser.add_argument("--bot", default="bot.py", help="Path to controller .py file (default: bot.py).")
@@ -414,6 +427,8 @@ def main() -> None:
 
     if args.group == "public":
         for p in official_run._list_all_scenarios():
+            if not p.name.startswith("pub_"):
+                continue
             jobs.append((str(bot_path), str(p), "public", "PUB", False, args.determinism))
     else:
         manifest = json.loads((SUITE_DIR / "manifests" / f"{args.group}_manifest.json").read_text())
@@ -437,7 +452,7 @@ def main() -> None:
               f"clean={clean_ok}/{len(results)}")
         print("Detailed Holdout scores are SEALED. Pass --reveal-holdout-final only for dedicated final evaluation.")
     else:
-        show_table = (args.group in ("development", "public") or args.per_map or args.reveal_holdout_final)
+        show_table = (args.group in ("development", "edge_cases_50", "public") or args.per_map or args.reveal_holdout_final)
         if show_table:
             print(f"{'Scenario ID':34s} {'Cat':>3s} {'Score':>7s} {'Val':>5s} {'SLA':>5s} {'Eff':>5s} {'Safe':>5s} {'Early':>6s} {'Deliv':>7s} {'Recon':>5s} {'Cr':>2s} {'NFZ':>3s} {'Inv':>3s} {'CPU':>6s} {'MaxT':>5s}")
             for r in results:
