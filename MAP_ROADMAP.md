@@ -6,7 +6,7 @@ The 40 slots cover three batches of local authoring. The public practice maps an
 | --- | --- | --- |
 | 1 | 01–10 · Complete | Isolate a main decision on each map. Start with weather, endurance and dispatch, then test timing around hazards, relays, and physical infrastructure. |
 | 2 | 11–20 · Complete | Overlap multiple timed hazards while testing fleet-wide recon allocation, payload packing, slack management, and reserve capacity. |
-| 3 | 21–40 · Pending | Combine mechanics around shared resources and evolving information. Finish with adversarial timing and a capstone that changes its bottleneck between phases. |
+| 3 | 21–40 · Complete | Combine mechanics around shared resources and evolving information. Finish with adversarial timing and a capstone that changes its bottleneck between phases. |
 
 ## Batch 1
 
@@ -38,46 +38,46 @@ The 40 slots cover three batches of local authoring. The public practice maps an
 | 19 | `trial_19_deadline_echo` | Deadline Echo | Later Critical waves expire first. Loaded expiry, freshness, and changing routes reward reassignment. |
 | 20 | `trial_20_recon_dividend` | Recon Dividend | Two broad scan windows allow delayed hidden-order release. Surge and outage timing changes the best reveal tick. |
 
-## Batch 3 reservations
+## Batch 3
 
-| Slot | Reserved ID | Map | Scenario and mechanics |
+| Slot | ID | Map | Scenario and mechanics |
 | --- | --- | --- | --- |
-| 21 | `trial_21_the_relay_clock` | The Relay Clock | Perishable cargo passes through one exchange with a tight deadline. Draft order and first-pickup decay affect the handoff value. |
-| 22 | `trial_22_blind_crossing` | Blind Crossing | A passing storm makes a short recon detour expensive at exactly the time a safer approach approaches expiration. |
-| 23 | `trial_23_the_second_hub` | The Second Hub | Low-cost local charging competes with transfer to a distant hub serving the next wave. A blackout changes the preferred end hub. |
-| 24 | `trial_24_rolling_reserve` | Rolling Reserve | Recovery pads can be used in either direction, but planned outages and urgent launches make full-fleet repositioning risky. |
-| 25 | `trial_25_fault_line` | Fault Line | An opening NFZ and a moving storm make opposite sides of a split attractive at different times. Compare staged with immediate departures. |
-| 26 | `trial_26_crossload` | Crossload | Two feeders exchange light parcels between two powered hubs. A dedicated last-mile fleet must decide which cargo to collect in each pass. |
-| 27 | `trial_27_margin_call` | Margin Call | A wind reversal and surge warning act on flights already committed. An intermediate hub allows a diversion and costly retiming. |
-| 28 | `trial_28_the_narrow_buffer` | The Narrow Buffer | Several small orders fit together exactly, but repeated hover and delivery costs make opportunistic batching a battery risk. |
-| 29 | `trial_29_after_the_surge` | After the Surge | A late recovery wave is best served by charging and repositioning during a storm peak earlier in the run. |
-| 30 | `trial_30_two_returns` | Two Returns | Each delivery has two viable recovery hubs. Return timing changes pickup value, blackout exposure, and one-way energy. |
-| 31 | `trial_31_signal_vs_supply` | Signal vs. Supply | A large hidden workload sits opposite a visible Heavy-only workload. Scout allocation trades against draft credits and pickup distance. |
-| 32 | `trial_32_edge_effect` | Edge Effect | Revisits to boundary stops coincide with a crosswind shift. Movement clamping and short drop-radius approaches change the best path. |
-| 33 | `trial_33_close_of_business` | Close of Business | A late timed route closure leaves one open exit. Controllers weigh grace deliveries against final-tick recovery. |
-| 34 | `trial_34_bottleneck_swap` | Bottleneck Swap | Independent supply streams first share charging capacity, then share an NFZ detour. Launch order must adapt across waves. |
-| 35 | `trial_35_relay_without_power` | Relay Without Power | A dark exchange remains usable for loading, unloading, and docking. Feeder and receiver need enough energy to leave it. |
-| 36 | `trial_36_full_or_fresh` | Full or Fresh | A remote clinic trades Heavy batching against faster single loads. Tailwinds and shared pads make the choice phase-dependent. |
-| 37 | `trial_37_the_missing_leg` | The Missing Leg | An optional third charging stop is only useful during narrow power windows. A forecast change can force a staged route to be shortened. |
-| 38 | `trial_38_early_credit` | Early Credit | An early-bonus race across opposite depots tempts repeated high-drain departures that leave the fleet poorly placed for midgame. |
-| 39 | `trial_39_signal_chain` | Signal Chain | Two active recon sectors reveal orders sourced from each other's side. Team scheduling must separate scan, pickup, and delivery roles. |
-| 40 | `trial_40_last_lift` | Last Lift | Three phases shift the binding constraint from draft mix to contested power to wind/NFZ timing. An optional relay and recon stream reward specialization. |
+| 21 | `trial_21_the_relay_clock` | The Relay Clock | Perishable same-tick relay, immutable first pickup, storm-window dispatch. |
+| 22 | `trial_22_blind_crossing` | Blind Crossing | Surge-exposed recon crossing, short scan windows, leeward recovery. |
+| 23 | `trial_23_the_second_hub` | The Second Hub | Recovery pad choice, reopened power, next-dispatch positioning. |
+| 24 | `trial_24_rolling_reserve` | Rolling Reserve | Rotating five-hub outages, reserve staging, overlapping supply bursts. |
+| 25 | `trial_25_fault_line` | Fault Line | Staggered closure windows, two crossing sides, contingency staging hub. |
+| 26 | `trial_26_crossload` | Crossload | Simultaneous transfers at two exchanges, reciprocal feeder flows, exact Runner capacity. |
+| 27 | `trial_27_margin_call` | Margin Call | Delayed wind forecast, storm surge, loaded diversion and recharge. |
+| 28 | `trial_28_the_narrow_buffer` | The Narrow Buffer | Exact 4 kg bundle, airborne delivery costs, low-charge recovery margin. |
+| 29 | `trial_29_after_the_surge` | After the Surge | Storm-peak reserve positioning, late Heavy wave, powered recovery. |
+| 30 | `trial_30_two_returns` | Two Returns | Two returns from one drop, different restoration windows and charge margins. |
+| 31 | `trial_31_signal_vs_supply` | Signal vs. Supply | Opposite-side recon and heavy freight, constrained alternative drafts. |
+| 32 | `trial_32_edge_effect` | Edge Effect | Boundary stops, outwards wind drift and coordinate clamping. |
+| 33 | `trial_33_close_of_business` | Close of Business | Late closure, short last-wave grace, powered recovery before cutoff. |
+| 34 | `trial_34_bottleneck_swap` | Bottleneck Swap | Shared charging followed by a forced detour, changing bottlenecks. |
+| 35 | `trial_35_relay_without_power` | Relay Without Power | Dark exchange, same-tick transfer, zero charging during blackout. |
+| 36 | `trial_36_full_or_fresh` | Full or Fresh | Perishable Heavy batch, faster Scout sorties, loaded recharge. |
+| 37 | `trial_37_the_missing_leg` | The Missing Leg | Multi-leg loaded charging, short power window, long-haul battery limit. |
+| 38 | `trial_38_early_credit` | Early Credit | Early bonus versus launch pressure, later opposing dispatch peaks. |
+| 39 | `trial_39_signal_chain` | Signal Chain | Cross-sourced hidden cargo, distinct scanners and carriers, overlapping signals. |
+| 40 | `trial_40_last_lift` | Last Lift | Phase-shifting load limits, dark relay, late reconnaissance and tight approach windows. |
 
-## Batch 3 handoff
+## Suite maintenance
 
-1. When Batch 3 begins, use the reserved IDs 21–40 above. Compare their planned decisions with the completed [Batch 2 designs](MAP_DESIGN_REPORT.md#batch-2-designs) before choosing geography or schedules. Emphasize interactions that change across phases, especially relays with freshness or outages, forecast surprises after departure, and recon coupled to fleet staging.
-2. Create scenario JSON files under `scenarios/` using the current schema, a legal default fleet, and consistent IDs, references, and windows. Recheck the guide versus engine notes if a teammate has landed simulator changes.
-3. Verify structure, default initialization, and an isolated on-time route with safe recovery for every order. For hidden cargo, test actual reveal near both ends of a window and a complete scan-to-delivery run. For combined mechanics, script a fleet-level probe that exercises the interaction.
-4. Compare the stock controller with an alternate draft or focused ablation. Record on-time and late deliveries, crashes, NFZ violations, invalid actions, and tactical evidence. Use a demonstrated feasible route to distinguish a difficult objective from a configuration mistake.
-5. Run both commands for each new Batch 3 file from the repository root.
+All 40 scenario IDs are assigned. Keep the existing files as a stable competitive suite. Recheck structure, isolated recovery, and full simulator runs whenever a rule or map setting changes. In particular, retest the handoff maps after fleet-order changes, recon maps after sensor or scoring changes, and the closure maps after movement or NFZ changes.
 
-   ```bash
-   set -e
-   for scenario in scenarios/trial_{21..40}_*.json; do
-     python3 run.py --bot bot.py --scenario "$scenario" --check
-     python3 run.py --bot bot.py --scenario "$scenario" --no-snapshots \
-       --save-replay "/tmp/${scenario##*/}"
-   done
-   ```
+Run the baseline checks and export Batch 3 replays from the repository root.
 
-6. Inspect replays in Viewer v2 and run `python3 sim_test.py bot.py 0` for regression coverage. Update [MAP_PROGRESS.md](MAP_PROGRESS.md) and [MAP_DESIGN_REPORT.md](MAP_DESIGN_REPORT.md) with results and any revised mechanics classifications.
+```bash
+set -e
+python3 run.py --bot bot.py --check --all
+python3 sim_test.py bot.py 0
+replays=$(mktemp -d)
+for scenario in scenarios/trial_{21..40}_*.json; do
+  python3 run.py --bot bot.py --scenario "$scenario" --no-snapshots \
+    --save-replay "$replays/${scenario##*/}"
+done
+```
+
+Compare scores only between runs using the same controller and engine revision. Keep the four public practice maps and the separately maintained evaluation suites outside the 40-map count. See the [complete report](MAP_DESIGN_REPORT.md#cross-batch-audit) for replay results, interaction probes, and the duplication audit.

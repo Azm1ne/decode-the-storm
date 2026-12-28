@@ -1,5 +1,7 @@
 # Competition map design report
 
+The completed authored suite contains 40 maps and 4,125 orders. The official baseline checks passed on all 40 and the four public practice maps. This report records the progression from isolated hazards to fleet scheduling and interacting constraints.
+
 ## Batch 1 summary
 
 Batch 1 adds ten 240-tick scenarios. The ten use only existing map fields and engine behavior. Across 901 orders, each order had an independently demonstrated on-time delivery and safe recovery. The existing controller completed all ten maps with zero crashes, NFZ hits, and invalid actions, and scored from 437.79 to 698.91.
@@ -104,7 +106,7 @@ The official check covers all files selected by the command. `--check --all` sel
 
 - Batch 1 used one baseline, targeted alternate policies, and one-variable counterfactuals. Batch 2 adds a second fleet composition across every new map and direct tests of recon timing and pad queues. Full-fleet optimal scores and independent playtesting remain unverified.
 - Recon is implemented and exercised by the public replays. Slots 11 and 20 now test active windows, hub placement, scan-and-recovery approaches, and relative hidden-order windows. See the Batch 2 results below.
-- For slot 21, specify a narrow but achievable handoff window, a feeder and receivers in draft order, a drop that rewards the time saved, and a perishable clock shared across the transfer. For slot 35, use a blackout to remove power from the exchange while retaining cargo actions. Test actual transfer events and post-transfer recovery in both cases.
+- Slots 21 and 35 exercise different relay constraints. The completed probes verify first-pickup freshness through a timed transfer and cargo handling at a dark exchange. See the Batch 3 designs below.
 - The guide wording about NFZ entry slowdown and the local start-inside implementation remain distinct. If the organizer changes entry-tick speed, rerun detour, battery reserve, and deadline checks on maps that use NFZs.
 - Spatial wind, destruction of hubs, mandatory transfer rules, and temperature-control fields have no documented map contract. Any future proposal for those rules belongs in a guide/API specification before it becomes executable data. There is no pending scenario dependency on such a feature.
 
@@ -165,4 +167,83 @@ done
 python3 sim_test.py bot.py 0
 ```
 
-Batch 3 begins from the [roadmap handoff](MAP_ROADMAP.md#batch-3-handoff). The Batch 2 probes leave room for combined challenges around a dark relay exchange, perishable transfers, and timing a reserve fleet's response to evolving weather.
+Batch 3 builds on these results with dark exchanges, decay across transfers, and wind changes that arrive after launch. See the [suite maintenance procedure](MAP_ROADMAP.md#suite-maintenance).
+
+## Batch 3 schema and difficulty
+
+The shipped files use the same engine 2.1.0 schema. Batch 3 uses same-tick `UNLOAD` and `LOAD` as a controller tactic, persistent first pickup for decay, timed blackout at static hubs, global scheduled wind, bounded movement, timed circular NFZs, and existing active-window recon. NFZ contact charges move drain immediately and the speed penalty applies to moves starting inside. The local CLI aggregates map results and tests timing and determinism. Official composite ranking still depends on organizer-held inputs. No Batch 3 design depends on a documented mechanic awaiting implementation. Spatial wind, terrain collisions, mandatory relays, and variable pad capacity have no scenario contract. [Final-round guide](Decode_the_Storm_Final_Round_Guide.pdf), [engine](skyfleet/engine.py), [scoring](skyfleet/scoring.py).
+
+The final 20 maps contain 98 timed NFZs, 49 storms, and 93 blackout windows. Each uses four to six NFZs, at least two storm tracks, scheduled wind changes, and multiple outages. At least one hub stays powered at each tick. Tight 455–540 credit budgets and mostly single-pad recovery make overlapping demand matter. Several maps deliberately expose the opposite side of the previous phase's favorable route, so a good first sortie can leave a bad starting position for the next wave.
+
+## Batch 3 designs
+
+| Map | New decision and measured evidence |
+| --- | --- |
+| 21 · The Relay Clock | First pickup at tick 0 continued to govern decay after a same-tick relay at 14. Three receivers delivered at 23 with 49.4–56.3% freshness and docked by 32. The decision includes how much freshness to spend on the feeder leg. |
+| 22 · Blind Crossing | An active radar window can be reached through a surge-exposed west approach or from the lee. Controlled sweeps of R1 from H1 and H4 consumed 25.2 and 6.7 battery through the scan respectively and found safe recovery. From H4 the alternate late scan at tick 49 still recovered within the tested reserve. |
+| 23 · The Second Hub | O017 delivered at tick 42. The nearer H2 could be reached at 45 but charged only at 79. The longer return reached H3 powered at 54, adjacent to the next release. |
+| 24 · Rolling Reserve | Three of the five hubs were dark at tick 73, then the powered pair changed as outages rolled outward. The stock run recorded 121 no-power drone-ticks. A scratch run with power interruptions removed increased deliveries from 40 to 47. |
+| 25 · Fault Line | The northwest passage gained a required waypoint between test departures at ticks 20 and 53. The southwestern crossing gained one between ticks 53 and 110. A dedicated west-side staging pad provides a contingency with its own outage. |
+| 26 · Crossload | Four parcels transferred on tick 15 across two simultaneous exchanges. Each Runner picked up exactly 7.5 kg. They delivered both first drops at 22 and both second drops at 25, with safe recovery by 32. |
+| 27 · Margin Call | O027 releases at 50, two ticks before the forecast can reveal the wind reversal at 72. The direct probe hit the active lane restriction. A loaded H2 stop and detour delivered at 139, exactly on deadline, and reached H3 at 150. |
+| 28 · The Narrow Buffer | A four-parcel 4 kg bundle fits a Scout. At 40 battery, the three-stop probe recovered with 7.41. Adding the fourth finished the drops but fell short of the five-unit recovery margin in the tested paths. This isolates repeated airborne work from the weight cap. |
+| 29 · After the Surge | A Runner staged toward H3 from tick 115 and delivered O070 at 155, ahead of its tick-171 deadline. A release-time departure delivered the same order at 177 in grace. The on-time run recovered with 36.69 battery. |
+| 30 · Two Returns | After O023, both return pads were reachable at tick 60 during outages. H2 offered an earlier recharge at 66 with 3.56 battery on arrival, and H3 offered a later recharge at 89 with 7.26 battery on arrival. |
+| 31 · Signal vs. Supply | The default two-Heavy, two-Scout draft delivered 18 Heavy-only orders and eight hidden orders. The stock draft delivered seven of each. Both drafts revealed both sectors, so the difference includes hauling capacity after the scan. |
+| 32 · Edge Effect | The west approach moved a Scout to x = 1.9 on the first tick and clamped x to 0 on the second and third despite outward drift. The shipped map uses exact edge drops on all four sides. Still air raised the stock score from 447.95 to 492.11. |
+| 33 · Close of Business | The final release O104 at tick 221 delivered at 226 and docked at 230 with 66.56 battery. Longer routes face late NFZ closures and two outages, so local work can be left until just before cutoff. |
+| 34 · Bottleneck Swap | At tick 75 only the shared pad has power. Later, the H2-to-H4 probe requires an NFZ waypoint where the earlier departure flies directly. Controllers must plan around both changes to the binding resource. |
+| 35 · Relay Without Power | The feeder unloaded at dark H2 on tick 58. Receivers loaded the same tick. A concurrent recovery attempt at H2 gained zero battery, while both receiver deliveries succeeded at 70 and recovered by 81. |
+| 36 · Full or Fresh | A Heavy charged with cargo, delivered the opening batch at ticks 30–32 at 35% freshness, and recovered by 52. Separate Scout sorties delivered at ticks 15–16 with 64.8–67.0% freshness and each found safe recovery. |
+| 37 · The Missing Leg | The uninterrupted full-Heavy route for O001 ran out of energy at tick 36. The staged route used H2 and H5, delivered at tick 82, and docked powered by 85. The intermediate H3 power window is only ticks 66–82 between its first two outages. |
+| 38 · Early Credit | Matched trials delivered O001 on time at ticks 10 and 19, producing 0.48 and 0.25 end-of-map early-bonus points for that one order. Later waves make the aggressive launch compete with reserve capacity. |
+| 39 · Signal Chain | West and east Scouts revealed cargo at ticks 30 and 31. Dispatched carriers picked up from the opposite depots and delivered both tested hidden orders at 40, recovering by 48. |
+| 40 · Last Lift | Exact loads give way to concentrated outages and then short closing runs. A dark exchange relayed three orders at 75. Two earned on-time credit and one earned grace at 97. All receivers recovered by 103. The default draft also scanned both signals and improved the stock score from 352.78 to 385.87. |
+
+## Batch 3 validation and results
+
+The strict schema check covered duplicate JSON keys, required object shapes, finite coordinates, unique IDs, legal draft budgets, origin and recon references, time windows, and clear NFZ boundaries around every docking and drop circle. Both loader entry points and a complete 240-tick idle run with the default fleet passed for all 20 maps.
+
+Independent witnesses completed all 2,124 visible orders on time and reached a powered dock by tick 239 with at least five battery remaining. All 62 hidden orders passed at both tested early and late reveal times, using timestamps from actual Scout flights. The tactical probes above cover combined mechanics using normal engine actions. For example, the Signal Chain probe included scouting, loading the actual revealed orders, two deliveries, and recovery.
+
+| Map | Visible routes | Hidden routes | Baseline delivered / total | On time | Late | Baseline score | Default-draft score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 21 · The Relay Clock | 99/99 | — | 37/99 | 35 | 2 | 412.59 | 361.98 |
+| 22 · Blind Crossing | 96/96 | 14/14 | 40/110 | 28 | 12 | 411.70 | 409.40 |
+| 23 · The Second Hub | 99/99 | — | 39/99 | 30 | 9 | 455.35 | 414.54 |
+| 24 · Rolling Reserve | 104/104 | — | 40/104 | 27 | 13 | 426.11 | 435.08 |
+| 25 · Fault Line | 104/104 | — | 37/104 | 24 | 13 | 417.14 | 451.55 |
+| 26 · Crossload | 100/100 | — | 43/100 | 35 | 8 | 466.35 | 445.33 |
+| 27 · Margin Call | 99/99 | — | 34/99 | 25 | 9 | 435.71 | 403.09 |
+| 28 · The Narrow Buffer | 100/100 | — | 65/100 | 27 | 38 | 496.63 | 552.88 |
+| 29 · After the Surge | 112/112 | — | 39/112 | 25 | 14 | 383.78 | 370.17 |
+| 30 · Two Returns | 107/107 | — | 40/107 | 28 | 12 | 421.21 | 422.22 |
+| 31 · Signal vs. Supply | 104/104 | 20/20 | 31/124 | 23 | 8 | 336.38 | 394.32 |
+| 32 · Edge Effect | 116/116 | — | 45/116 | 34 | 11 | 447.95 | 453.62 |
+| 33 · Close of Business | 104/104 | — | 45/104 | 32 | 13 | 463.65 | 459.97 |
+| 34 · Bottleneck Swap | 112/112 | — | 33/112 | 24 | 9 | 384.13 | 394.36 |
+| 35 · Relay Without Power | 99/99 | — | 32/99 | 22 | 10 | 404.09 | 404.83 |
+| 36 · Full or Fresh | 99/99 | — | 31/99 | 28 | 3 | 361.35 | 344.40 |
+| 37 · The Missing Leg | 99/99 | — | 31/99 | 25 | 6 | 387.32 | 389.25 |
+| 38 · Early Credit | 128/128 | — | 40/128 | 29 | 11 | 418.66 | 429.76 |
+| 39 · Signal Chain | 104/104 | 16/16 | 47/120 | 31 | 16 | 433.30 | 410.28 |
+| 40 · Last Lift | 139/139 | 12/12 | 41/151 | 31 | 10 | 352.78 | 385.87 |
+
+Both the stock controller and the same planner with each scenario's default fleet recorded zero crashes, NFZ violations, and invalid actions on Batch 3. The stock controller delivered 790 orders, 563 on time. All stock runs were deterministic across repeated checks. The longest Batch 3 check used 4.71 s total decision CPU and the largest single-tick wall time was 132 ms. Viewer v2 opened all twenty 240-frame replays in headless Chrome.
+
+## Cross-batch audit
+
+| Authored set | Maps | Orders | Timed NFZs | Storms | Blackout windows | Mean baseline score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Batch 1 | 10 | 901 | 3 | 2 | 5 | 618.52 |
+| Batch 2 | 10 | 1,038 | 31 | 18 | 19 | 494.45 |
+| Batch 3 | 20 | 2,186 | 98 | 49 | 93 | 415.81 |
+| Total | 40 | 4,125 | 132 | 69 | 117 | 486.15 |
+
+- **Structure and loader consistency.** All 40 files passed the same strict schema, ID, reference, default-draft and time checks and the same 240-tick idle run. Scenario filenames, IDs and display names match the forty roadmap slots. All scenario IDs, names, and seeds are distinct across the 44 regular files including public practice.
+- **Duplication checks.** Across those 44 files, all absolute hub layouts, scale-normalized sorted hub-distance signatures, and demand signatures were distinct. Distance signatures are invariant under rotation, reflection, and scale. The demand signature uses pickup hub position, 50-unit drop bins, 12-tick spawn bins, priority, and the Heavy-only threshold. All nonempty hazard geometries and all scenario payloads compared without top-level identifying metadata were distinct. A follow-up screen at normalized hub-distance RMS below 0.025 found nine close spacings among earlier public or authored maps. None involved Batch 3. The phase decisions in the design tables distinguish the new maps that use some of the same mechanics.
+- **Regression.** Every regular scenario passed the official runner check with the same current `bot.py`. The full `python3 sim_test.py bot.py 0` run completed all 44 with zero crashes and no planner fallback failures. Existing public and Batch 1–2 scenario files, simulator, scoring, and teammate evaluation files match the pre-Batch-3 checkout.
+
+Batch 3's mean stock score is 15.9% below Batch 2's on the same controller. The isolated witnesses and controlled interaction probes show routes and policies that can improve on the stock result. Simultaneous service of every order and globally optimal scores remain outside the verification performed here.
+
+For repeatable baseline checks, replay commands, and suite boundaries, see [suite maintenance](MAP_ROADMAP.md#suite-maintenance). For the individual scenario files, see [map progress](MAP_PROGRESS.md).
