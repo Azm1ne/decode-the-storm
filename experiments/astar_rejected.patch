@@ -1,0 +1,101 @@
+--- base.py	2026-12-28 20:34:55.171433848 +0600
++++ astar.py	2026-12-28 20:40:48.882121502 +0600
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import heapq
+ import math
+ import random
+ 
+@@ -20,14 +21,18 @@
+     "margin": 5.0,  # battery kept in reserve
+     "shock": 0.6,  # extra fraction of the flight home kept when a storm nearby could still surge
+     "zone": 130.0,  # assumed reward per hidden order
++    "astar": 1.0,
+     "beam": 3,
+     "depth": 3,
+-    "cap": 10e6,  # planner work allowed per map, about 16 s of CPU on our laptop (limit 30 s)
+-    "tick_cap": 4e5,  # and per tick, about 0.7 s (limit 2 s)
++    "cap": 10e9,  # planner work allowed per map, about 16 s of CPU on our laptop (limit 30 s)
++    "tick_cap": 4e8,  # and per tick, about 0.7 s (limit 2 s)
+ }
+ FLEET = ["RUNNER", "RUNNER", "SCOUT", "HEAVY"]
+ 
+ 
++STAT = [0, 0]
++
++
+ class SkyFleetController:
+     def __init__(self, config: dict) -> None:
+         self.hubs = config["hubs"]
+@@ -203,9 +208,69 @@
+                     alt_cost = alt[0] + alt[1] / 9.0 + 40.0 * alt[3]
+                     if alt_cost < cost - 0.1:
+                         best, cost = alt + ((wx, wy),), alt_cost
++        if P["astar"] and best[4] and best[0] < 999 and (best[3] or best[2] > best[0]) or best[0] >= 999 and best[4]:
++            way = self.astar(cls, x, y, q, t)
++            if way:
++                alt = self.fly(cls, x, y, [(a, b, 12.0) for a, b in way] + [q], t)
++                if alt[0] < 999 and alt[0] + alt[1] / 9.0 + 40.0 * alt[3] < best[0] + best[1] / 9.0 + 40.0 * best[3] - 0.1:
++                    best = alt + (way[0],)
+         self.legs[key] = best
+         return best
+ 
++    def astar(self, cls, x, y, q, t):
++        """Time-aware A* on a 40-unit grid, then string pulling. Returns waypoints between start and goal."""
++        S, spec = 40.0, DRONE_SPECS[cls]
++        vmax, k0 = spec["max_speed"], t - self.t0
++        def near(ax, ay, bx, by, k):
++            k = min(HORIZON - 1, int(k)); m = 1.0; pen = 0.0
++            for c in self.storms[k]:
++                if segment_intersects_circle(ax, ay, bx, by, c[0], c[1], c[2] + 3.0):
++                    m = 2.4
++            for z in self.nfz:
++                if z["start_tick"] - 1 <= self.t0 + k <= z["end_tick"] + 1 and segment_intersects_circle(ax, ay, bx, by, z["x"], z["y"], z["radius"] + 3.0):
++                    pen = 60.0
++            return m, pen
++        def edge(ax, ay, bx, by, k):
++            d = math.hypot(bx - ax, by - ay); m, pen = near(ax, ay, bx, by, k)
++            n = d / vmax * (1.8 if m > 1 else 1.0)
++            return n, n + m * (n * spec["base_drain"] + 0.035 * d) / 9.0 + pen
++        hmin = 1.0 / vmax + (spec["base_drain"] / vmax + 0.035) / 9.0
++        gx, gy = q[0], q[1]
++        start, seen, prev, n_pop = (x, y), {}, {}, 0
++        heap = [(math.hypot(gx - x, gy - y) * hmin, 0.0, float(k0), start, None)]
++        while heap:
++            f, g, k, node, par = heapq.heappop(heap)
++            if node in seen: continue
++            seen[node] = k; prev[node] = par; n_pop += 1
++            if node == (gx, gy): break
++            nx, ny = node
++            if math.hypot(gx - nx, gy - ny) <= 1.6 * S:
++                nb = [(gx, gy)]
++            else: nb = []
++            i, j = round(nx / S), round(ny / S)
++            nb += [((i + a) * S, (j + b) * S) for a in (-2, -1, 0, 1, 2) for b in (-2, -1, 0, 1, 2) if (a or b) and math.gcd(a, b) == 1 and 0 <= i + a <= 25 and 0 <= j + b <= 25]
++            for p in nb:
++                if p in seen: continue
++                n, c = edge(nx, ny, p[0], p[1], k)
++                heapq.heappush(heap, (g + c + math.hypot(gx - p[0], gy - p[1]) * hmin, g + c, k + n, p, node))
++        else:
++            return []
++        path = [(gx, gy)]
++        while prev[path[-1]] is not None: path.append(prev[path[-1]])
++        path.reverse()
++        out, i = [], 0  # string pulling: skip to the farthest point whose straight flight costs no more
++        while i < len(path) - 1:
++            j = len(path) - 1
++            while j > i + 1:
++                k, tot = seen[path[i]], 0.0
++                for a, b in zip(path[i:j], path[i + 1:j + 1]):
++                    tot += edge(*a, *b, seen[a])[1]
++                if edge(*path[i], *path[j], k)[1] <= tot + 0.01: break
++                j -= 1
++            i = j; out.append(path[i])
++        STAT[0] += 1; STAT[1] += n_pop
++        return out[:-1]
++
+     # ---------- trips ----------
+     def value(self, o: dict, t: int, loaded: int) -> float:
+         """Score points for delivering order o at tick t."""

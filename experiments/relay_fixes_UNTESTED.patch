@@ -1,0 +1,37 @@
+--- a/experiments/bot_candidate.py
++++ b/experiments/bot_candidate.py
+@@ -21,7 +21,6 @@
+     "shock": 0.6,  # extra fraction of the flight home kept when a storm nearby could still surge
+     "zone": 130.0,  # assumed reward per hidden order
+     "relay_wait": 6.0,  # ticks a relayed order is expected to wait at the second hub
+-    "relay_cost": 0.3,  # share of the second flight's cost charged to the relay (it is shared with other orders)
+     "beam": 3,
+     "depth": 3,
+     "cap": 10e6,  # planner work allowed per map, about 16 s of CPU on our laptop (limit 30 s)
+@@ -308,7 +307,7 @@
+                     idle = home[0] + P["kappa"] * home[1] / 9.0
+                     out.append((g[0] - P["mu"] * idle - 6.25 * home[2], g[8], h, c, g[9], (g[2], g[3], g[4], g[5])))
+                 beam = grown[:width]
+-            if depth > 1:
++            if depth > 1 or cargo:  # a relay under way must not be dropped when the budget runs out
+                 self.relays(cls, starts_at=(h, c, sx, sy, go, b1, lost), pool=pool, load=load, now=now, bat=bat, out=out)
+         out.sort(key=lambda c: -c[0])
+         return out
+@@ -332,7 +331,7 @@
+             ranked = []
+             for o in found:
+                 fly, cost = self.finish(o, hub)
+-                gain = self.value(o, int(t + P["relay_wait"] + fly), go) - P["relay_cost"] * P["mu"] * cost
++                gain = self.value(o, int(t + P["relay_wait"] + fly), go) - P["mu"] * cost
+                 if gain > 0.0:
+                     ranked.append((gain / (o["weight"] if o["bit"] else 0.1), gain, o))
+             ranked.sort(key=lambda r: -r[0])
+@@ -345,7 +344,7 @@
+                 picked.append(o)
+                 points += gain
+             used = drain + 0.12 * (DRONE_SPECS[cls]["max_payload"] - room) * mults
+-            if not picked or b - used < P["margin"] * (n > 0) or t + 1 >= self.end:
++            if not picked or b - used < P["margin"] * (n > 0) * (1.0 if h else 0.2) or t + 1 >= self.end:
+                 continue
+             points -= 6.25 * hits + lost + P["drain"] * used
+             points -= P["mu"] * (t + 1 - now + P["kappa"] * (bat - b + used) / 9.0)

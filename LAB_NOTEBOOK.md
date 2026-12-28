@@ -133,3 +133,54 @@ was only skimmed, not reviewed.
   was read. The bot has not been run on them, so they are a clean test set.
 - **Merged teammates' maps from `main`** (ikat, Akul85, Md Mashrafi); only file lists were read, and the bot has not been run on them. The 40
   `trial_` maps are in `scenarios/`, so `sim_test.py` and `benchmark.py --suite public` now count only `pub_*` files as public.
+
+## 2026-12-28 (22:00): unseen teammate maps, relays, fleet mix, A*, two crash fixes
+
+**`bot.py` did not change.** All work is in `experiments/`: `bot_candidate.py` (tested), `relay_fixes_UNTESTED.patch` (not run),
+`astar_rejected.patch`, and the tools `eval_maps.py` / `compare_maps.py`. "Old" = `bot.py` (commit 0ab01ba). One deterministic run per map;
+± is the standard error of per-map differences. Tests were run by Claude Code, four parts of them by subagents (marked).
+
+**Old bot on maps it had never seen: 0 crashes on 108.** ikat 30 maps: mean 596.6 / min 447.2, 1 NFZ hit. Akul85 40: 486.4 / 337.7. Rafi
+development + validation 38: 549.2 / 320.6, 4 NFZ hits. Akul85's maps have 70-120 orders and budgets around 500; the official private maps have
+145-205 orders, so ikat's and Rafi's are the better guide. Rafi's `holdout/` stays sealed. `edge_cases_50/` arrived later and was not run by us.
+
+**Relays.** Order value that no drone can fly directly (calm wind): pub 1.2%, ikat 0.2%, Akul85 0.8%, Rafi 1.4%; above 5% on 4 of 112 maps.
+`relays()` carries only such orders to a hub from which they can be flown. Relaying reachable orders too lost 10 points on pub_04.
+- Relays alone vs old: pub+ikat+akul+rafi -0.2 ± 0.3 (hidden_008 523 to 496, D03 421 to 440). bm_36 288 to 358. So: insurance, not a gain.
+- Review (subagent, 120 variants of 5 relay maps, so the errors are optimistic): of 952 relayed orders 619 were delivered, 325 expired. The
+  relay was charged 30% of the second flight, which later costs 100%. Charging 100%: +6.05 ± 1.54, worst map -32. Two more fixes (relay under way
+  dropped by the work limiter; full margin demanded in flight): +0.37 ± 0.34, kept for safety. All three are in the UNTESTED patch.
+- Known risk, not fixed: on one variant a relay drone crashed where the old bot did not (likely a wind change beyond the 20-tick forecast).
+
+**Fleet.** Nine cyclic mixes on 74 official-like maps: none clearly beats RRSH (best +4.4 ± 4.1, RRH -16.9 ± 3.6). Few pads per budget seemed to
+favour fewer Heavies. Rules fixed in advance, then tested on unused seeds 132-203: one Heavy (R S H R S R S R S) **+10.1 ± 2.8**; no Heavy +11.2 ± 3.3 but lower
+minimum; pad-count rule +8.2 ± 2.8, no better than always one Heavy, so **the pad rule is rejected**. The mix adapts to the budget only.
+Costs: public 661 to 651; heavy-cargo stress maps fall (bm_46 374 to 300, bm_16 564 to 505, bm_47 435 to 355). D29 (no order of 4 kg or less) scores 417
+with RRH and about 320 with the others, but order weights are not visible in `select_fleet()`.
+
+**A\* rejected.** Time-aware grid A* wherever the detour still met a hazard, no CPU limit, 20 hazard maps: +2.7 ± 3.1 against the same bot without the
+limiter, CPU up to 128 s on normal maps and 442 s on bm_30 (limit 30 s), no crash fixed. It was not optimised for speed.
+
+**Crash causes (subagents)**
+- bm_39: at the edge of the delivery circle D04_H had 11.96 battery left after the drop and needed 11.04 to H3, but the 1.0 reserve made it 12.04. The drop
+  was rejected by 0.08, and it flew off with all its cargo and ran out. Fix: no reserve at the doorstep.
+- bm_55: `home()` allowed "hover until the end" at 1.5 battery per tick and ignored the 6 per tick inside a no-fly zone. Fix: also ask `hover()`.
+- bm_56's hits are not fixed; waiting for a closed hub to reopen gave no reliable gain.
+
+**Early recon (subagent), rejected:** every zone is already scanned (median 27 ticks after opening). Seeing zones from tick 0: +0.5 ± 3.7. Free instant scans
+would give +9.8 ± 4.1. Hidden orders are really worth 295-574, not 130 (`zone`); zone=250 gave +4.9 ± 3.6 and +1.5 ± 1.2 on synthetic maps: unproven.
+
+**`experiments/bot_candidate.py` = relays + one Heavy + both crash fixes, vs old**
+
+| Maps | Difference | 70/30 | Crashes | NFZ hits |
+|---|---|---|---|---|
+| Unused seeds 204-275 | **+13.8 ± 2.5** (52 better, 20 worse) | 524.9 to 541.4 | 0 to 0 | 6 to 7 |
+| pub 4 | +1.9 ± 19.6 | 661.3 to 651.3 | 0 to 0 | 0 to 0 |
+| ikat 30 | +2.0 ± 5.4 | 551.8 to 553.5 | 0 to 0 | 1 to 1 |
+| Akul85 40 | -2.9 ± 4.6 | 441.8 to 437.4 | 0 to 0 | 0 to 0 |
+| Rafi 38 | +11.0 ± 3.9 | 480.6 to 483.7 | 0 to 0 | 4 to 2 |
+| Stress 60 | +9.3 ± 4.0 | 422.3 to 429.0 | 3 to 0 | 21 to 10 |
+
+70/30 over 7 random maps: +12.1 on the unused seeds, +4.3 on pub+ikat+rafi. ikat and Rafi maps were used to choose the fleet; seeds 204-275 were not used for
+anything. CPU alone: bm_30 17.0 s, bm_60 20.8 s (old 17.1 and 23.1); 38.7 s for bm_60 with nine maps running. Not run on the candidate: `run.py --check`,
+`sim_test.py --edge`. The final test of the patched candidate was stopped by the user before it began.
