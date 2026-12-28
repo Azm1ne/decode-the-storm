@@ -1,12 +1,12 @@
 # Competition map roadmap
 
-The 40 slots cover three batches of local authoring. The four existing public practice maps are outside this count. Scenario filenames use the reserved IDs below with a `.json` extension.
+The 40 slots cover three batches of local authoring. The public practice maps and separately maintained evaluation suites are outside this count. Scenario filenames use the IDs below with a `.json` extension.
 
 | Batch | Slots | Difficulty progression |
 | --- | --- | --- |
-| 1 | 01–10 | Isolate a main decision on each map. Start with weather, endurance and dispatch, then test timing around hazards, relays, and physical infrastructure. |
-| 2 | 11–20 | Advance from an individual drone's route to fleet-wide scheduling. Favor recon allocation, payload packing, slack management, and reserve capacity. |
-| 3 | 21–40 | Combine mechanics around shared resources and evolving information. Finish with adversarial timing and a capstone that changes its bottleneck between phases. |
+| 1 | 01–10 · Complete | Isolate a main decision on each map. Start with weather, endurance and dispatch, then test timing around hazards, relays, and physical infrastructure. |
+| 2 | 11–20 · Complete | Overlap multiple timed hazards while testing fleet-wide recon allocation, payload packing, slack management, and reserve capacity. |
+| 3 | 21–40 · Pending | Combine mechanics around shared resources and evolving information. Finish with adversarial timing and a capstone that changes its bottleneck between phases. |
 
 ## Batch 1
 
@@ -23,20 +23,20 @@ The 40 slots cover three batches of local authoring. The four existing public pr
 | 09 | `trial_09_wind_maze` | Wind Maze | Reversing global wind changes the cost and timing of legs on different headings around an oblique hub layout. |
 | 10 | `trial_10_infrastructure_collapse` | Infrastructure Collapse | Two functioning single-pad depots sit on one side of the service area. Alternate landing and charging opportunities are sparse. |
 
-## Batch 2 reservations
+## Batch 2
 
-| Slot | Reserved ID | Map | Scenario and mechanics |
+| Slot | ID | Map | Scenario and mechanics |
 | --- | --- | --- | --- |
-| 11 | `trial_11_the_scouts_dilemma` | The Scout's Dilemma | An early short recon window competes with visible deliveries. A second sector is cheap to scan from a different starting hub. |
-| 12 | `trial_12_weight_class` | Weight Class | Threshold weights around 4 and 7.5 kg make class choice and packing affect the value of each loading tick. |
-| 13 | `trial_13_the_slack_auction` | The Slack Auction | A block of long-slack jobs offers substantial grace-window value. Short-slack waves force choices about which jobs to defer. |
-| 14 | `trial_14_counterflow` | Counterflow | Trips in opposite directions can end near the next pickup. Pair drops with subsequent pickups to reduce empty travel. |
-| 15 | `trial_15_reserve_fleet` | Reserve Fleet | An early low-weight workload and later Heavy-only wave give initial fleet composition a delayed cost. |
-| 16 | `trial_16_pad_auction` | Pad Auction | One pad receives low-percentage requests from mixed classes. Controllers must pace requests and compare absolute energy with queue priority. |
-| 17 | `trial_17_last_mile_sort` | Last-Mile Sort | High-density stops have branching drop order choices, making payload shed and shared flight distance matter. |
-| 18 | `trial_18_staggered_shift` | Staggered Shift | Three local routes peak in succession. A roaming reserve competes with dedicated hub staffing. |
-| 19 | `trial_19_deadline_echo` | Deadline Echo | Two waves expire in opposite order from their spawn order. Check whether fallback routes remain safe when loaded jobs expire. |
-| 20 | `trial_20_recon_dividend` | Recon Dividend | Early vs. late scanning changes relative hidden-order windows and their overlap with visible work. Scan timing is a resource allocation choice. |
+| 11 | `trial_11_the_scouts_dilemma` | The Scout's Dilemma | Two narrow scans depart from opposite sides, each while visible Critical work and overlapping closures compete for the Scout. |
+| 12 | `trial_12_weight_class` | Weight Class | Exact 4, 7.5, and 16 kg bundles compete with fractional overloads as freight lanes shift and a pad loses power. |
+| 13 | `trial_13_the_slack_auction` | The Slack Auction | Long-slack premium freight survives into grace. Medical rushes, timed crossings, and staggered outages push dispatch into different windows. |
+| 14 | `trial_14_counterflow` | Counterflow | Opposing loops link four pickup hubs. Four closures and dark junctions make the choice of next pickup consequential. |
+| 15 | `trial_15_reserve_fleet` | Reserve Fleet | Scout-friendly opening work gives way to simultaneous Heavy-only waves at three depots as power shifts. |
+| 16 | `trial_16_pad_auction` | Pad Auction | Mixed classes converge on one exchange pad. Percentage-based priority and short outages reward pacing arrivals. |
+| 17 | `trial_17_last_mile_sort` | Last-Mile Sort | Dense two-branch drops rotate among three hubs. Packing, first-pickup decay, and detour geometry affect stop order. |
+| 18 | `trial_18_staggered_shift` | Staggered Shift | Three depots peak in sequence. Staging a roaming reserve early avoids relocation through a newly closed or dark leg. |
+| 19 | `trial_19_deadline_echo` | Deadline Echo | Later Critical waves expire first. Loaded expiry, freshness, and changing routes reward reassignment. |
+| 20 | `trial_20_recon_dividend` | Recon Dividend | Two broad scan windows allow delayed hidden-order release. Surge and outage timing changes the best reveal tick. |
 
 ## Batch 3 reservations
 
@@ -63,21 +63,21 @@ The 40 slots cover three batches of local authoring. The four existing public pr
 | 39 | `trial_39_signal_chain` | Signal Chain | Two active recon sectors reveal orders sourced from each other's side. Team scheduling must separate scan, pickup, and delivery roles. |
 | 40 | `trial_40_last_lift` | Last Lift | Three phases shift the binding constraint from draft mix to contested power to wind/NFZ timing. An optional relay and recon stream reward specialization. |
 
-## Batch 2 handoff
+## Batch 3 handoff
 
-1. Audit the current loader, engine, and guide against the comparison in [MAP_DESIGN_REPORT.md](MAP_DESIGN_REPORT.md). Keep slots 11–20 in order and use the reserved IDs above.
-2. Add ten JSON files directly under `scenarios/`. Use the existing keys, assign a legal default fleet, and keep all IDs, references, and time windows consistent. Start from each reserved decision and work backward to schedules and geography that make it matter. Keep slots 21–40 as roadmap entries.
-3. Check the structure and run isolated, on-time route-and-recovery probes for each order class and route family. Verify the focal mechanic in actual simulation, for example a recon event with hidden orders revealed or a pad request losing arbitration. Revise map data when feasible tactics fail.
-4. Compare baseline outcomes with a targeted alternative policy or a local copy with the focal pressure relaxed. Record on-time and late deliveries, score, safety events, and the tactical evidence. A score alone cannot establish difficulty.
-5. From the repository root, run both commands for each Batch 2 file. Keep the default `bot.py` as the baseline for comparisons with Batch 1.
+1. When Batch 3 begins, use the reserved IDs 21–40 above. Compare their planned decisions with the completed [Batch 2 designs](MAP_DESIGN_REPORT.md#batch-2-designs) before choosing geography or schedules. Emphasize interactions that change across phases, especially relays with freshness or outages, forecast surprises after departure, and recon coupled to fleet staging.
+2. Create scenario JSON files under `scenarios/` using the current schema, a legal default fleet, and consistent IDs, references, and windows. Recheck the guide versus engine notes if a teammate has landed simulator changes.
+3. Verify structure, default initialization, and an isolated on-time route with safe recovery for every order. For hidden cargo, test actual reveal near both ends of a window and a complete scan-to-delivery run. For combined mechanics, script a fleet-level probe that exercises the interaction.
+4. Compare the stock controller with an alternate draft or focused ablation. Record on-time and late deliveries, crashes, NFZ violations, invalid actions, and tactical evidence. Use a demonstrated feasible route to distinguish a difficult objective from a configuration mistake.
+5. Run both commands for each new Batch 3 file from the repository root.
 
    ```bash
    set -e
-   for scenario in scenarios/trial_{11,12,13,14,15,16,17,18,19,20}_*.json; do
+   for scenario in scenarios/trial_{21..40}_*.json; do
      python3 run.py --bot bot.py --scenario "$scenario" --check
      python3 run.py --bot bot.py --scenario "$scenario" --no-snapshots \
        --save-replay "/tmp/${scenario##*/}"
    done
    ```
 
-6. Inspect replays in Viewer v2 with Compare Runs. Update [MAP_PROGRESS.md](MAP_PROGRESS.md) and [MAP_DESIGN_REPORT.md](MAP_DESIGN_REPORT.md) with the IDs, results, and any revised mechanic classifications.
+6. Inspect replays in Viewer v2 and run `python3 sim_test.py bot.py 0` for regression coverage. Update [MAP_PROGRESS.md](MAP_PROGRESS.md) and [MAP_DESIGN_REPORT.md](MAP_DESIGN_REPORT.md) with results and any revised mechanics classifications.

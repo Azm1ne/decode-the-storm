@@ -1,4 +1,6 @@
-# Batch 1 map design report
+# Competition map design report
+
+## Batch 1 summary
 
 Batch 1 adds ten 240-tick scenarios. The ten use only existing map fields and engine behavior. Across 901 orders, each order had an independently demonstrated on-time delivery and safe recovery. The existing controller completed all ten maps with zero crashes, NFZ hits, and invalid actions, and scored from 437.79 to 698.91.
 
@@ -88,7 +90,7 @@ From the repository root, run the current controller's automated checks and expo
 ```bash
 set -e
 replays=$(mktemp -d)
-for scenario in scenarios/trial_*.json; do
+for scenario in scenarios/trial_{01..10}_*.json; do
   python3 run.py --bot bot.py --scenario "$scenario" --check
   python3 run.py --bot bot.py --scenario "$scenario" --no-snapshots \
     --save-replay "$replays/${scenario##*/}"
@@ -98,12 +100,69 @@ python3 sim_test.py bot.py 0
 
 The official check covers all files selected by the command. `--check --all` selects the four public files and all authored maps. Use a specific `--scenario` ID when comparing a result against the original public set.
 
-## Limits and future-ready specifications
+## Batch 1 limits and future-ready specifications
 
-- The current difficulty assessment uses one baseline, targeted alternate policies, and one-variable counterfactuals. Full-fleet optimal scores and independent playtesting remain unverified. Batch 2 should add a second fleet or dispatch policy for comparison and test the intended scenario constraint, especially for recon timing and pad queues.
-- Recon is implemented and exercised by the public replays. Dedicated authored recon maps start at slots 11 and 20. Use active-window timing, sensor class, hub placement, and relative hidden-order windows. Give each zone at least one reachable scan-and-recovery approach.
+- Batch 1 used one baseline, targeted alternate policies, and one-variable counterfactuals. Batch 2 adds a second fleet composition across every new map and direct tests of recon timing and pad queues. Full-fleet optimal scores and independent playtesting remain unverified.
+- Recon is implemented and exercised by the public replays. Slots 11 and 20 now test active windows, hub placement, scan-and-recovery approaches, and relative hidden-order windows. See the Batch 2 results below.
 - For slot 21, specify a narrow but achievable handoff window, a feeder and receivers in draft order, a drop that rewards the time saved, and a perishable clock shared across the transfer. For slot 35, use a blackout to remove power from the exchange while retaining cargo actions. Test actual transfer events and post-transfer recovery in both cases.
 - The guide wording about NFZ entry slowdown and the local start-inside implementation remain distinct. If the organizer changes entry-tick speed, rerun detour, battery reserve, and deadline checks on maps that use NFZs.
 - Spatial wind, destruction of hubs, mandatory transfer rules, and temperature-control fields have no documented map contract. Any future proposal for those rules belongs in a guide/API specification before it becomes executable data. There is no pending scenario dependency on such a feature.
 
-The reserved names, differentiating mechanics, and exact Batch 2 run procedure are in the [roadmap](MAP_ROADMAP.md#batch-2-handoff). Status and file paths are in [map progress](MAP_PROGRESS.md).
+The reserved names and differentiating mechanics are in the [roadmap](MAP_ROADMAP.md). Status and file paths are in [map progress](MAP_PROGRESS.md).
+
+## Batch 2 schema and implementation check
+
+The current loader, engine 2.1.0, validator, scoring code, and official guide still support the map architecture described above. Batch 2 uses the public map format, including `recon_zones` and `hidden_orders` on maps 11 and 20. A real sensor sweep during the active window releases the orders. Hidden deadlines and expiry are relative to the engine's scan tick. The recon radius is a display field, and the drone's sensor radius determines whether the flight segment reveals cargo.
+
+The NFZ entry-speed wording remains partially implemented as described above. The active closure adds drain on segment contact and slows moves starting inside. Batch 2 preserves a clear docking and delivery radius around every hub and drop point. The engine supports timed blackout windows, fixed pad counts, and optional controller-managed handoffs. Spatial wind, terrain collisions, enforced relays, hub destruction, and refrigeration still have no documented scenario contract. No Batch 2 map requires a pending guide mechanic. [Official guide](Decode_the_Storm_Final_Round_Guide.pdf), [engine](skyfleet/engine.py), [rules](docs/RULES_AND_SCORING.md).
+
+The ten maps contain 31 timed NFZs, 18 storms, and 19 blackouts. Each map has at least three NFZs, at least one pair of overlapping activation windows, at least one surging storm, multiple wind phases, and an outage. Credits range from 500 to 550, and most hubs have one pad. Tight, overlapping dispatch waves and those bottlenecks drive difficulty. The batch has 1,038 orders, compared with 901 in Batch 1 and fewer per map than the public practice set. Its ten hub layouts differ from the completed Batch 1 and public layouts.
+
+## Batch 2 designs
+
+| Map | Decision and evidence |
+| --- | --- |
+| 11 · The Scout's Dilemma | Two narrow signal windows favor west and east Scout staging while Critical visible jobs compete for those drones. The baseline scanned R1 at tick 15 and missed R2. The scenario's alternate default draft scanned both at ticks 10 and 57, increasing hidden deliveries from four to seven. |
+| 12 · Weight Class | Opening orders formed exactly 4.00, 7.50, and 16.00 kg bundles. Controlled loads rejected the single 4.01 kg and 7.51 kg parcels on a Scout and Runner respectively. Rounding those borderline weights down in a scratch copy raised baseline on-time deliveries from 31 to 45. |
+| 13 · The Slack Auction | Twenty long-grace freight orders compete with short-window medical dispatch. The baseline delivered eleven of the premium freight jobs, two in grace. Adding six ticks to the short waves' deadlines and expiry increased on-time deliveries from 30 to 42. |
+| 14 · Counterflow | Opposite loops place drop sites beside the next supplier and use four closures to change the viable sequence. One Runner delivered O001 at tick 9, loaded O002 at H2 at tick 11, and delivered by its tick-25 deadline. Returning to H1 first delayed the second pickup to tick 30. The direct chain recovered at H3 with 50.47 battery. |
+| 15 · Reserve Fleet | An inexpensive courier opening gives way to Heavy-only jobs from three depots. The stock draft delivered 35 early orders and four Heavy-only orders from the late phase. The two-Heavy default draft delivered 28 early orders and nine of those late-phase Heavy-only jobs. |
+| 16 · Pad Auction | In a controlled same-tick request at H1, a Heavy at 46/155 won over a Runner at 35/115 and a Scout at 40/85. At identical 50% charge the lowest drone ID won, even with requests listed in reverse order. Three pads in a scratch variant cut waiting-pad drone-ticks from 82 to 11. The shipped map also produced 41 no-power drone-ticks. |
+| 17 · Last-Mile Sort | Heavy and fast-decaying orders share short branches, with other drops pulling the load away. A Heavy carrying O001 and O002 together delivered at ticks 11 and 13 and returned on 66.00 total battery used. A separate-sortie policy used 110.22 through recovery and lost O002 to expiration. The baseline delivered 28 perishables at 64.5% mean freshness. |
+| 18 · Staggered Shift | Pickup bursts migrate around a horseshoe. A Runner repositioned from H1 ahead of O023's release, loaded at tick 41, and delivered at 48. Leaving H1 at release instead loaded at 58 and delivered at 65 in grace. The stock baseline recorded 95 waiting-pad drone-ticks. |
+| 19 · Deadline Echo | The older O001 expires at tick 39 despite spawning four ticks before O005, which expires at 21. A carrying probe cleared O005 and its payload at tick 22 while airborne, with the drone surviving. Extending Critical expiry by 15 ticks raised baseline deliveries from 43 to 49. |
+| 20 · Recon Dividend | The baseline scanned both sectors. In two complete scan-to-delivery runs for HO014, scans at ticks 67 and 146 gave deadlines of 85 and 164. The Runner delivered at ticks 81 and 160 and recovered safely in both runs. The opening and late schedules expose the same order to different visible work and hazard phases. |
+
+## Batch 2 validation and results
+
+The structure checks covered strict JSON keys and types, finite coordinates and bounds, IDs and references, timing, legal default drafts, and NFZ clearance around every docking and delivery circle. Each map loaded by ID and by file path and completed 240 idle ticks with the default fleet. A legal solo route proved on-time delivery and powered recovery with at least five battery units for each of the 1,008 visible orders. Each of the 30 hidden orders also had a solo route at both a tested early and late reveal time. Those timestamps came from actual Scout flights, with the scan setting relative order windows in the engine. The separate HO014 probe then used the actual revealed order end to end.
+
+| Map | Visible routes | Hidden routes | Baseline delivered / total | On time | Late | Baseline score | Default-draft score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 11 · The Scout's Dilemma | 88/88 | 14/14 | 44/102 | 34 | 10 | 540.78 | 605.32 |
+| 12 · Weight Class | 120/120 | — | 54/120 | 31 | 23 | 506.06 | 528.46 |
+| 13 · The Slack Auction | 97/97 | — | 45/97 | 30 | 15 | 467.43 | 536.29 |
+| 14 · Counterflow | 88/88 | — | 48/88 | 31 | 17 | 569.76 | 567.23 |
+| 15 · Reserve Fleet | 104/104 | — | 46/104 | 33 | 13 | 480.66 | 507.11 |
+| 16 · Pad Auction | 96/96 | — | 51/96 | 34 | 17 | 567.32 | 505.69 |
+| 17 · Last-Mile Sort | 104/104 | — | 48/104 | 41 | 7 | 452.07 | 467.54 |
+| 18 · Staggered Shift | 112/112 | — | 49/112 | 30 | 19 | 437.26 | 448.08 |
+| 19 · Deadline Echo | 108/108 | — | 43/108 | 38 | 5 | 427.99 | 363.10 |
+| 20 · Recon Dividend | 91/91 | 16/16 | 46/107 | 34 | 12 | 495.21 | 549.68 |
+
+All ten passed `run.py --check`, including timing and deterministic scores, events, and 240-frame replays. Viewer v2 opened every replay in headless Chrome. The baseline and alternate draft recorded zero crashes, NFZ violations, and invalid actions across the ten. `python3 sim_test.py bot.py 0` completed all 24 regular scenarios with zero crashes and no planner fallback failures. The baseline delivered 474 orders, 336 on time. Its mean score fell from 618.52 on the same controller in Batch 1 to 494.45 in Batch 2. The alternate used the scenario default fleet with the same planner. The score change, validated routes, and tactical probes together characterize difficulty. These checks establish individual feasibility and specific fleet interactions. Full-fleet optimal scores and external playtesting remain unverified.
+
+Reproduce the Batch 2 official checks and export replays from the repository root.
+
+```bash
+set -e
+replays=$(mktemp -d)
+for scenario in scenarios/trial_{11..20}_*.json; do
+  python3 run.py --bot bot.py --scenario "$scenario" --check
+  python3 run.py --bot bot.py --scenario "$scenario" --no-snapshots \
+    --save-replay "$replays/${scenario##*/}"
+done
+python3 sim_test.py bot.py 0
+```
+
+Batch 3 begins from the [roadmap handoff](MAP_ROADMAP.md#batch-3-handoff). The Batch 2 probes leave room for combined challenges around a dark relay exchange, perishable transfers, and timing a reserve fleet's response to evolving weather.
