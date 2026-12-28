@@ -13,7 +13,8 @@ P = {
     "total": 45000.0,  # typical total weighted reward on a map: turns reward into score points
     "work": 2.7e-4,  # score points per unit of useful_work
     "drain": 0.011,  # score points lost per unit of battery
-    "mu": 0.15,  # score points one drone-tick is worth
+    "mu": 0.18,  # score points one drone-tick is worth
+    "rounds": 250,  # assignment shuffles per tick
     "kappa": 1.0,  # how much of the recharge time is charged to a trip
     "idle": 3.0,  # score points lost by leaving a drone without a trip
     "margin": 5.0,  # battery kept in reserve
@@ -22,7 +23,7 @@ P = {
     "beam": 3,
     "depth": 3,
 }
-FLEET = ["SCOUT", "RUNNER", "HEAVY"]
+FLEET = ["RUNNER", "RUNNER", "SCOUT", "HEAVY"]
 
 
 class SkyFleetController:
@@ -337,7 +338,7 @@ class SkyFleetController:
         """Pick one trip per drone with no order used twice, by shuffled greedy with local re-shuffles."""
         order = sorted(range(len(options)), key=lambda i: -options[i][0][0] if options[i] else 0.0)
         best, best_total = [None] * len(options), -1e9
-        for _ in range(60):
+        for _ in range(P["rounds"]):
             trial = order[:]
             if best_total > -1e9 and len(trial) > 1:
                 a = self.rng.randrange(len(trial))

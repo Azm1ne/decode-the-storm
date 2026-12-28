@@ -95,12 +95,11 @@ def main():
     maps += [synth(s) for s in range(int(args[1]) if len(args) > 1 else 16)]
     with ProcessPoolExecutor(max(1, os.cpu_count() - 1)) as pool:
         res = list(pool.map(play, [(args[0] if args else "bot.py", m, over) for m in maps]))
-    if True:
-        for sid, s, cpu, worst, cr in res:
-            c, st = s["components"], s["stats"]
-            print(f"{sid:24} {s['total_score']:7.1f}  val {c['delivery_value']:5.1f} sla {c['ontime_sla']:5.1f} "
-                  f"eff {c['energy_efficiency']:5.1f} safe {c['fleet_safety']:5.1f} n {st['delivered_orders']}/{st['total_orders']} "
-                  f"late {st['late_orders']} nfz {st['nfz_violations']} inv {st['invalid_actions']} cpu {cpu:4.1f}s max {worst * 1000:.0f}ms {cr}")
+    for sid, s, cpu, worst, cr in res:
+        c, st = s["components"], s["stats"]
+        print(f"{sid:24} {s['total_score']:7.1f}  val {c['delivery_value']:5.1f} sla {c['ontime_sla']:5.1f} "
+              f"eff {c['energy_efficiency']:5.1f} safe {c['fleet_safety']:5.1f} n {st['delivered_orders']}/{st['total_orders']} "
+              f"late {st['late_orders']} nfz {st['nfz_violations']} inv {st['invalid_actions']} cpu {cpu:4.1f}s max {worst * 1000:.0f}ms {cr}")
     score = lambda rs: 0.7 * statistics.mean(rs) + 0.3 * min(rs)
     tot = [r[1]["total_score"] for r in res]
     print(f"{over} public {score(tot[:4]):.1f} | synthetic mean {statistics.mean(tot[4:] or [0]):.1f} "
